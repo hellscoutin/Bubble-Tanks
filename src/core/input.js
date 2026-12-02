@@ -4,7 +4,8 @@ export const MOVE_DZ = 0.12;             // move-stick deadzone, fraction of sti
 export const TAP_MS = 180, TAP_PX = 14;  // a quick, still tap on the aim side is a dash
 export const STICK_R = 54;               // virtual stick travel, CSS px
 
-export const opt = { touchUI: false, auto: false, autoUp: true, vibrate: true };
+// levelUp: what a level-up shows: 'quick' (three cards, the fight goes on) | 'full' (the whole tree, paused) | 'off'
+export const opt = { touchUI: false, auto: false, levelUp: 'quick', vibrate: true };
 
 export const input = {
   keys: {}, mouseX: 640, mouseY: 360, mouseDown: false, last: 'mouse',

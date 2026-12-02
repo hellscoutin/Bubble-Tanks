@@ -5,6 +5,7 @@ import { nearestEnemy, playerHit, explode, spawnShot, hurtPlayer } from './comba
 import { addPart, burst, emitCount } from './fx.js';
 import { clamp, angDiff, segDist2, SEG } from '../core/math.js';
 import { ARENA_R } from '../data/constants.js';
+import { SHARD_R } from './affixes.js';
 
 const FAR2 = (ARENA_R + 500) * (ARENA_R + 500);
 
@@ -27,7 +28,17 @@ export function updateBullets(dt) {
     const ox = b.x, oy = b.y, mx = b.vx * dt, my = b.vy * dt;
     b.x += mx; b.y += my;
     if (b.x * b.x + b.y * b.y > FAR2) { b.dead = true; continue; }
-    const src = b.kind === 'seek' ? 'seek' : b.kind === 'ally' ? 'ally' : b.kind === 'main' ? 'main' : 'misc';
+    // orbiting shards around Orbiting elites stop shots outright
+    const sh = G.shards;
+    for (let k = 0; k < sh.length; k += 2) {
+      if (segDist2(ox, oy, mx, my, sh[k], sh[k + 1]) < (SHARD_R + b.r) * (SHARD_R + b.r)) {
+        b.dead = true; b.x = ox + mx * SEG.t; b.y = oy + my * SEG.t;
+        burst(b.x, b.y, '#ffc4ec', 3, 90, 2);
+        break;
+      }
+    }
+    if (b.dead) continue;
+    const src = b.kind === 'seek' ? 'seek' : b.kind === 'ally' ? 'ally' : b.kind === 'main' ? 'main' : b.barb ? 'barb' : 'misc';
     // Swept test: a fast shot can travel further than a small enemy is wide in one step, so check the whole
     // segment it covered and resolve hits in the order it reached them.
     const c = grid.queryBox(Math.min(ox, b.x) - b.r - grid.maxR - GRID_PAD, Math.min(oy, b.y) - b.r - grid.maxR - GRID_PAD,

@@ -1,16 +1,17 @@
 // Player creation, stat refresh, upgrade purchases and mutation picks. Pure simulation: the upgrade and
 // mutation menus (ui/menus.js) and the headless bot both call into here.
 import { NODE, PATHS } from '../data/paths.js';
-import { MUTS, MUT_BY_ID } from '../data/mutations.js';
+import { MUTS, ALL_MUTS, MUT_BY_ID, MUT_PATH } from '../data/mutations.js';
+import { FUSIONS, fusionReady } from '../data/fusions.js';
 import { ROMAN } from '../data/constants.js';
 import { computeStats } from './stats.js';
 import { refreshEffects } from './hooks.js';
-import { shuffle } from '../core/rng.js';
+import { shuffle, rnd } from '../core/rng.js';
 
 export function newPlayer(ch) {
   const up = {}, mut = {};
   for (const id in NODE) up[id] = 0;
-  for (const m of MUTS) mut[m.id] = 0;
+  for (const m of ALL_MUTS) mut[m.id] = 0;
   if (ch.start) for (const id in ch.start) up[id] = ch.start[id];
   const p = {
     chassis: ch, x: 0, y: 0, vx: 0, vy: 0, r: 18, aim: 0, hp: 100, shield: 0, shieldDelay: 0,
@@ -82,11 +83,38 @@ export function buyNode(p, id) {
   return true;
 }
 
-// Three random mutations the player doesn't own yet (fewer near the end of the pool).
-export function offerMutations(p) {
-  const pool = [];
-  for (const m of MUTS) if (!p.mut[m.id]) pool.push(m);
-  return shuffle(pool).slice(0, 3);
+// Up to three picks the player doesn't own yet. If a fusion is ready, one slot is always a fusion (fusions are
+// the payoff for committing to two lines); the rest are drawn by weight, leaning toward mutations that suit
+// the paths the player has invested in. `exclude` (ids) keeps a reroll from repeating the last offer.
+export function fusionsReady(p) { return FUSIONS.filter(f => !p.mut[f.id] && fusionReady(p, f)); }
+export function mutationWeight(p, m) {
+  if (m.fusion) return 4;
+  const P = PATHS.find(x => x.id === MUT_PATH[m.id]);
+  return 1 + (P ? 0.15 * pathPoints(p, P) : 0);
+}
+export function offerMutations(p, exclude) {
+  const ex = exclude || [];
+  const out = [];
+  let fus = fusionsReady(p).filter(f => ex.indexOf(f.id) < 0);
+  if (!fus.length) fus = fusionsReady(p);            // never hide a ready fusion just because it was rerolled
+  if (fus.length) out.push(shuffle(fus.slice())[0]);
+  let pool = MUTS.filter(m => !p.mut[m.id] && ex.indexOf(m.id) < 0);
+  if (pool.length + out.length < 3) pool = MUTS.filter(m => !p.mut[m.id]);
+  pool = pool.filter(m => out.indexOf(m) < 0);
+  while (out.length < 3 && pool.length) {
+    let tot = 0;
+    for (const m of pool) tot += mutationWeight(p, m);
+    let roll = rnd() * tot, k = 0;
+    for (; k < pool.length - 1; k++) { roll -= mutationWeight(p, pool[k]); if (roll <= 0) break; }
+    out.push(pool.splice(k, 1)[0]);
+  }
+  return out;
+}
+// Spend a point to redraw the offer. Returns the new offer, or null without a point to spend.
+export function rerollMutations(p, current) {
+  if (p.points < 1) return null;
+  p.points--;
+  return offerMutations(p, current.map(m => m.id));
 }
 export function takeMutation(p, id) {
   if (!MUT_BY_ID[id] || p.mut[id]) return false;

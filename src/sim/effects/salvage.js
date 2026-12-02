@@ -12,7 +12,7 @@ defineEffect({
 
 defineEffect({
   id: 'bounty', when: s => s.bounty > 0,
-  onHitMod(e, dmg) { return (e.elite || e.type === 'boss') ? dmg * (1 + G.player.s.bounty) : dmg; }
+  onHitMod(e, dmg) { return (e.elite || e.boss) ? dmg * (1 + G.player.s.bounty) : dmg; }
 });
 
 defineEffect({

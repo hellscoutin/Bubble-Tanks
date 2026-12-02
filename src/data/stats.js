@@ -38,7 +38,10 @@ export const STATS = {
   rear: { base: false }, bounce: { base: 0 }, scatter: { base: false }, echo: { base: false }, mirror: { base: false },
   adren: { base: false }, kinetic: { base: false }, shrap: { base: false }, blood: { base: false },
   waveHeal: { base: 0 }, novaheart: { base: false }, vamp: { base: false },
-  enemyHp: { base: 1 }, ebSpeed: { base: 1 }
+  enemyHp: { base: 1 }, ebSpeed: { base: 1 },
+  // fusion switches
+  ionLance: { base: false }, comet: { base: false }, cryoShell: { base: false }, stormHalo: { base: false },
+  plagueHive: { base: false }, goldenFleet: { base: false }, barbed: { base: false }
 };
 
 // Damage values derived from power: stat name -> its fraction-of-power stat.

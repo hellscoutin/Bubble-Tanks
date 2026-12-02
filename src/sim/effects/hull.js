@@ -3,6 +3,7 @@ import { defineEffect } from '../hooks.js';
 import { G } from '../state.js';
 import { spawnShot, pulse } from '../combat.js';
 import { setBanner } from '../fx.js';
+import { aliveBosses } from '../bosses.js';
 import { emit } from '../../core/events.js';
 import { rand } from '../../core/rng.js';
 import { TAU } from '../../core/math.js';
@@ -28,5 +29,5 @@ defineEffect({
     emit('phoenix', p);
     return true;
   },
-  onKill(e) { if (e.type === 'boss') G.player.phoenixReady = true; }  // recharges on each guardian kill
+  onKill(e) { if (e.guardian && !aliveBosses()) G.player.phoenixReady = true; }  // recharges when a guardian falls
 });

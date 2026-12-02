@@ -8,25 +8,42 @@ import { addPart } from '../fx.js';
 import { rand } from '../../core/rng.js';
 import { crand, segDist2, TAU } from '../../core/math.js';
 import { ARENA_R } from '../../data/constants.js';
+import { rollAffixes, affixTick, shardPos, SHARD_N, SHARD_R } from '../affixes.js';
+import { joinBossGroup } from '../bosses.js';
 
-export function spawnEnemy(type, x, y, elite) {
+// opts (all optional): hp / maxHp absolute overrides, hpScale, rScale, head (split from a boss: shares the
+// group's health pool), child (a split-off copy), affixes (force these instead of rolling)
+export function spawnEnemy(type, x, y, elite, opts) {
   const d = ENEMY[type], sc = waveScale(Math.max(1, G.wave));
   const e = {
     id: newId(), type, x, y, px: x, py: y, vx: 0, vy: 0,
     r: d.r, hp: d.hp * sc.hp, spd: d.spd * sc.spd * rand(0.92, 1.08), touch: d.touch * sc.dmg, xp: d.xp, mass: d.mass,
-    fill: d.fill, line: d.line, elite: !!elite, dead: false, inside: false,
+    fill: d.fill, line: d.line, elite: !!elite && !d.boss, dead: false, inside: false,
+    boss: !!d.boss, guardian: !!d.guardian, head: false, child: false,
     flash: 0, hitCd: 0, orbCd: 0, t: rand(0, 6), side: rand(0, 1) < 0.5 ? -1 : 1,
-    st: 'move', stT: rand(1.2, 2.6), dir: 0, seq: 0, ring2: 0, bob: rand(0, TAU),
-    slowT: 0, slowAmt: 0, poisT: 0, poisDps: 0, frozT: 0, dotAcc: 0, fxAcc: 0, maxHp: 0, born: G.time
+    st: 'move', stT: rand(1.2, 2.6), dir: 0, seq: 0, ring2: 0, bob: rand(0, TAU), spin: 1, aux: 0, aux2: 0,
+    slowT: 0, slowAmt: 0, poisT: 0, poisDps: 0, frozT: 0, dotAcc: 0, fxAcc: 0, maxHp: 0, born: G.time,
+    shield: 0, shieldCap: 0, affShield: 0, wardBy: 0, lastHit: -99, affixes: null, shardA: undefined
   };
-  if (elite) { e.r *= 1.35; e.hp *= 3; e.touch *= 1.4; e.xp *= 3; e.mass *= 1.8; }
-  if (d.init) d.init(e);
+  if (e.elite) { e.r *= 1.35; e.hp *= 3; e.touch *= 1.4; e.xp *= 3; e.mass *= 1.8; }
+  if (d.init) d.init(e, sc);
   e.hp *= G.player.s.enemyHp;
   e.maxHp = e.hp;
+  if (opts) {
+    if (opts.hpScale) { e.hp *= opts.hpScale; e.maxHp = e.hp; }
+    if (opts.rScale) e.r *= opts.rScale;
+    if (opts.hp !== undefined) { e.hp = opts.hp; e.maxHp = opts.maxHp !== undefined ? opts.maxHp : opts.hp; }
+    if (opts.head) e.head = true;
+    if (opts.child) { e.child = true; e.xp *= 0.5; }
+  }
+  if (e.elite || (opts && opts.affixes)) rollAffixes(e, opts && opts.affixes);
+  if (d.boss) joinBossGroup(e, d);
   G.enemies.push(e);
   grid.insert(e);       // visible to queries for the rest of this step
   return e;
 }
+
+const SP = { x: 0, y: 0 };
 
 const C = { dt: 0, d: 0, nx: 0, ny: 0, dx: 0, dy: 0, sm: 1, onLure: false, sc: null };
 
@@ -35,11 +52,13 @@ export function updateEnemies(dt) {
   const lure = G.lure && !G.lure.dead ? G.lure : null;
   const n = es.length;
   C.dt = dt; C.sc = sc;
+  G.shards.length = 0;
   for (let i = 0; i < n; i++) {
     const e = es[i];
     if (e.dead) continue;
     e.t += dt; e.flash -= dt; e.hitCd -= dt; e.orbCd -= dt;
     const T = ENEMY[e.type];
+    if (e.affixes !== null) affixTick(e, dt);
 
     // status effects
     let sm = 1;
@@ -78,6 +97,15 @@ export function updateEnemies(dt) {
         if (vr > want) { const k = (vr - want) * Math.min(1, 6 * dt); e.vx -= ux * k; e.vy -= uy * k; }
       }
     } else if (cd > ARENA_R - e.r) { const f = (ARENA_R - e.r) / cd; e.x *= f; e.y *= f; }
+
+    // orbiting shards: filed for the shot loop, and they hurt on contact
+    if (e.shardA !== undefined) {
+      for (let k = 0; k < SHARD_N; k++) {
+        shardPos(e, k, SP);
+        G.shards.push(SP.x, SP.y);
+        if (!G.dead && (SP.x - p.x) ** 2 + (SP.y - p.y) ** 2 < (p.r + SHARD_R) ** 2) hurtPlayer(e.touch * 0.6 * s.contact);
+      }
+    }
 
     // contact with player
     if (!G.dead) {

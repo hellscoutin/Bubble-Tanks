@@ -1,32 +1,32 @@
-// Sector guardian: cycles a telegraphed bullet ring (with a delayed offset second ring), a swarmer summon and
-// a telegraphed charge. Below half HP it enrages: faster, shorter rests, bigger summons.
+// Sector guardian (sector 1, then every 4th sector): cycles a telegraphed bullet ring (with a delayed offset
+// second ring), a swarmer summon and a telegraphed charge. Phase 2 (66%) thickens the rings; phase 3 (33%)
+// enrages it: faster, shorter rests, bigger summons.
 import { defineEnemy, steer } from './registry.js';
 import { spawnEnemy } from './update.js';
 import { G } from '../state.js';
-import { enemyShoot, dropPickup } from '../combat.js';
-import { ring, addPart, emitCount, sound, setBanner } from '../fx.js';
-import { rand } from '../../core/rng.js';
+import { enemyShoot } from '../combat.js';
+import { ring, addPart, emitCount, sound, shake } from '../fx.js';
 import { angDiff, TAU } from '../../core/math.js';
 import { gfx, orb, circle } from '../../render/gfx.js';
 import { drawLane } from './dasher.js';
 
+// Guardian-class HP: grows with sector and wave; `f` scales it per boss.
+export function guardianHp(f) { return 820 * (1 + 0.8 * (G.sector - 1)) * (1 + 0.04 * G.wave) * f; }
+
 function bossRing(e, sc, offset) {
   if (e.dead) return;
-  const n = 12 + 2 * G.sector, sp = 190 * (1 + 0.5 * (sc.spd - 1));
+  const n = 12 + 2 * G.sector + (G.bossPhase >= 1 ? 4 : 0), sp = 190 * (1 + 0.5 * (sc.spd - 1));
   for (let i = 0; i < n; i++) enemyShoot(e, offset + (i / n) * TAU, sp, 10 * sc.dmg, 7);
   ring(e.x, e.y, e.r + 30, '#ff9ccb', 0.3);
   sound('eshoot');
 }
 
 defineEnemy({
-  id: 'boss', r: 72, hp: 820, spd: 58, touch: 28, xp: 90, mass: 30, cost: 0, fill: '#ff4fa3', line: '#ffd3ea',
-  init(e) {
-    e.hp = 820 * (1 + 0.8 * (G.sector - 1)) * (1 + 0.04 * G.wave);
-    e.stT = 2;
-    G.boss = e;
-  },
+  id: 'guardian', title: 'GUARDIAN', boss: true, guardian: true,
+  r: 72, hp: 820, spd: 58, touch: 28, xp: 90, mass: 30, cost: 0, fill: '#ff4fa3', line: '#ffd3ea',
+  init(e) { e.hp = guardianHp(1); e.stT = 2; },
   update(e, c) {
-    const dt = c.dt, d = c.d, nx = c.nx, ny = c.ny, sc = c.sc, rage = e.hp < e.maxHp * 0.5;
+    const dt = c.dt, d = c.d, nx = c.nx, ny = c.ny, sc = c.sc, rage = G.bossPhase >= 2;
     if (e.ring2 > 0) {
       e.ring2 -= dt;
       if (e.ring2 <= 0) bossRing(e, sc, Math.PI / (12 + 2 * G.sector));
@@ -63,7 +63,7 @@ defineEnemy({
       e.vx = Math.cos(e.dir) * 640; e.vy = Math.sin(e.dir) * 640;
       e.stT -= dt;
       for (let n = emitCount(e, 'fxAcc', 60, dt); n > 0; n--) addPart(e.x, e.y, 0, 0, 0.2, e.r, e.fill, 'ghost');
-      if (e.stT <= 0) { e.st = 'move'; e.stT = rage ? 1.4 : 2.2; G.shake = Math.min(18, Math.max(G.shake, 5)); }
+      if (e.stT <= 0) { e.st = 'move'; e.stT = rage ? 1.4 : 2.2; shake(5); }
     }
   },
   lunging(e) { return e.st === 'charge'; },
@@ -75,13 +75,6 @@ defineEnemy({
       circle(e.x, e.y, e.r + 18 + (0.85 - e.stT) * 40); ctx.stroke(); ctx.globalAlpha = 1;
     }
   },
-  onDeath(e) {
-    G.boss = null;
-    for (let i = 0; i < 3; i++) dropPickup('heal', e.x, e.y, 14, rand(-120, 120), rand(-120, 120));
-    for (let i = 0; i < G.ebullets.length; i++) G.ebullets[i].dead = true;  // the guardian's shots pop with it
-    G.pendingMut++; G.menuT = Math.max(G.menuT, 1.3);
-    setBanner('GUARDIAN POPPED', 'Sector ' + G.sector + ' secured · mutation incoming');
-  },
   draw(e, fill, toP) {
     const ctx = gfx.ctx, x = e.x, y = e.y, r = e.r;
     for (let i = 0; i < 8; i++) {
@@ -89,7 +82,7 @@ defineEnemy({
       orb(x + Math.cos(a) * (r + 6), y + Math.sin(a) * (r + 6), r * 0.2, e.flash > 0 ? '#fff' : '#ff8cc6', e.line, 0.9);
     }
     orb(x, y, r, fill, e.line, 0.72);
-    orb(x, y, r * 0.52, e.flash > 0 ? '#fff' : (e.hp < e.maxHp * 0.5 ? '#ff3b3b' : '#a61f6c'), e.line, 0.9);
+    orb(x, y, r * 0.52, e.flash > 0 ? '#fff' : (G.bossPhase >= 2 ? '#ff3b3b' : '#a61f6c'), e.line, 0.9);
     ctx.fillStyle = '#fff'; circle(x + Math.cos(toP) * r * 0.24, y + Math.sin(toP) * r * 0.24, r * 0.14); ctx.fill();
   }
 });

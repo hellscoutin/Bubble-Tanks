@@ -48,7 +48,7 @@ defineEffect({
       const ebs = G.ebullets;
       for (let j = 0; j < ebs.length; j++) {
         const eb = ebs[j];
-        if (eb.dead) continue;
+        if (eb.dead || eb.heavy) continue;
         const dx = eb.x - ox, dy = eb.y - oy;
         if (dx * dx + dy * dy < (eb.r + 9) * (eb.r + 9)) { eb.dead = true; burst(eb.x, eb.y, '#ffb0a0', 4, 90, 2); sound('pop'); }
       }

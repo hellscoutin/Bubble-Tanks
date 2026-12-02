@@ -11,14 +11,20 @@ import { rnd, rand, randi } from '../core/rng.js';
 import { TAU } from '../core/math.js';
 import { view } from '../core/view.js';
 
+// Sector guardians rotate by sector; mini-bosses take the third wave of each sector, also rotating.
+export const SECTOR_BOSSES = ['guardian', 'hydra', 'lighthouse', 'maelstrom'];
+export const MINI_BOSSES = [{ type: 'broodMother', n: 1 }, { type: 'twinLancer', n: 2 }, { type: 'bruiserKing', n: 1 }];
+export function sectorBoss(sector) { return SECTOR_BOSSES[(sector - 1) % SECTOR_BOSSES.length]; }
+
 export function startWave(w) {
   G.wave = w;
   G.sector = sectorOf(w);
   G.queue = [];
   for (let i = 0; i < G.pickups.length; i++) G.pickups[i].vac = false; // the clear-up pull ends with the break
-  const isBoss = (w % 5 === 0);
+  const isBoss = (w % 5 === 0), mini = w % 5 === 3 ? MINI_BOSSES[(G.sector - 1) % MINI_BOSSES.length] : null;
   let budget = 4 + w * 3.4 + G.sector * 1.5;
   if (isBoss) budget *= 0.55;
+  else if (mini) budget *= 0.7;
   const pool = [];
   let tw = 0;
   for (const u of UNLOCK) if (u.wave <= w) { pool.push(u); tw += u.w; }
@@ -35,13 +41,19 @@ export function startWave(w) {
       G.queue.push({ type: pick.type, n: 1 }); budget -= cost; total += 1;
     }
   }
-  if (isBoss) { G.queue.splice(Math.min(1, G.queue.length), 0, { type: 'boss', n: 1 }); total += 1; }
+  const bossType = isBoss ? sectorBoss(G.sector) : mini ? mini.type : null;
+  if (bossType) {
+    const n = isBoss ? 1 : mini.n;
+    G.queue.splice(Math.min(1, G.queue.length), 0, { type: bossType, n, boss: true });
+    total += n;
+  }
   G.waveTotal = Math.max(1, total);
   G.waveState = 'spawn';
   G.spawnT = 0.6;
   G.waveStart = G.time;
   emit('waveStart', w, isBoss);
-  if (isBoss) { setBanner('WARNING', 'Sector ' + G.sector + ' guardian approaching'); sound('warn'); }
+  if (isBoss) { setBanner('WARNING', ENEMY[bossType].title + ' approaching · sector ' + G.sector + ' guardian'); sound('warn'); }
+  else if (mini) { setBanner('WAVE ' + w, ENEMY[bossType].title + ' incoming'); sound('warn'); }
   else if ((w - 1) % 5 === 0 && w > 1) { setBanner('SECTOR ' + G.sector, 'Wave ' + w + ' — the water grows hostile'); sound('wave'); }
   else { setBanner('WAVE ' + w, ''); sound('wave'); }
 }
@@ -55,8 +67,8 @@ function spawnFromQueue() {
   const a = rand(0, TAU);
   const eliteChance = G.wave >= 4 ? Math.min(0.22, 0.03 * (G.wave - 3)) : 0;
   for (let i = 0; i < item.n; i++) {
-    const aa = a + (i - (item.n - 1) / 2) * 0.1, dd = viewR + rand(0, 60) + (item.type === 'boss' ? 60 : 0);
-    const elite = item.type !== 'boss' && item.type !== 'swarmer' && rnd() < eliteChance;
+    const aa = a + (i - (item.n - 1) / 2) * (item.boss ? 0.4 : 0.1), dd = viewR + rand(0, 60) + (item.boss ? 60 : 0);
+    const elite = !item.boss && item.type !== 'swarmer' && rnd() < eliteChance;
     spawnEnemy(item.type, p.x + Math.cos(aa) * dd, p.y + Math.sin(aa) * dd, elite);
   }
 }

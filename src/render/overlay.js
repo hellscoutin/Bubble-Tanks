@@ -5,6 +5,7 @@ import { drawVignette } from './background.js';
 import { view, cam } from '../core/view.js';
 import { input, opt, STICK_R } from '../core/input.js';
 import { clamp } from '../core/math.js';
+import { bossFrac } from '../sim/bosses.js';
 
 function drawStick(st, hintX, col) {
   const ctx = gfx.ctx, hy = view.H - 110 - view.SAFE.b;
@@ -24,10 +25,11 @@ export function drawOverlay(G, playing) {
   ctx.setTransform(view.DPR, 0, 0, view.DPR, 0, 0);
 
   // off-screen pointers when few enemies remain or a guardian is alive
-  if (G.enemies.length <= 6 || G.boss) {
+  const bossUp = G.bosses.length > 0;
+  if (G.enemies.length <= 6 || bossUp) {
     for (let i = 0; i < G.enemies.length; i++) {
       const e = G.enemies[i];
-      if (G.enemies.length > 6 && e !== G.boss) continue;
+      if (G.enemies.length > 6 && !e.boss) continue;
       const sx = (e.x - cam.x) * VS + W / 2, sy = (e.y - cam.y) * VS + H / 2;
       if (sx > -e.r && sx < W + e.r && sy > -e.r && sy < H + e.r) continue;
       const a = Math.atan2(sy - H / 2, sx - W / 2), m = 26;
@@ -45,28 +47,34 @@ export function drawOverlay(G, playing) {
   const v = Math.max(low, G.flash * 0.9);
   if (v > 0.01) drawVignette(clamp(v, 0, 0.6));
 
-  // guardian bar
-  if (G.boss) {
-    const bw = Math.min(W * 0.5, 420), bx = (W - bw) / 2, by = H - 30 - S.b, f = clamp(G.boss.hp / G.boss.maxHp, 0, 1);
+  // boss bar: the whole group's health, its title, and phase marks at 66% / 33% for guardians
+  if (bossUp) {
+    const bw = Math.min(W * 0.5, 420), bx = (W - bw) / 2, by = H - 30 - S.b, f = clamp(bossFrac(), 0, 1);
+    const col = G.bossGuardian ? '#ff4fa3' : '#ffb347';
     ctx.fillStyle = 'rgba(4,16,26,.75)'; ctx.fillRect(bx - 2, by - 2, bw + 4, 14);
-    ctx.fillStyle = '#ff4fa3'; ctx.fillRect(bx, by, bw * f, 10);
+    ctx.fillStyle = col; ctx.fillRect(bx, by, bw * f, 10);
     ctx.strokeStyle = 'rgba(255,211,234,.8)'; ctx.lineWidth = 1.5; ctx.strokeRect(bx - 2, by - 2, bw + 4, 14);
+    if (G.bossGuardian) {
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      for (const m of [0.66, 0.33]) ctx.fillRect(bx + bw * m - 1, by - 4, 2, 18);
+    }
     ctx.font = '800 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    ctx.fillStyle = '#ffd3ea'; ctx.fillText('SECTOR ' + G.sector + ' GUARDIAN', W / 2, by - 5);
+    ctx.fillStyle = '#ffd3ea';
+    ctx.fillText(G.bossTitle + (G.bossGuardian ? ' · SECTOR ' + G.sector + (G.bossPhase ? ' · PHASE ' + (G.bossPhase + 1) : '') : ' · MINI-BOSS'), W / 2, by - 5);
   }
 
   // banner
   if (G.banner) {
     const b = G.banner, al = clamp(Math.min(b.t / 0.25, (b.dur - b.t) / 0.5), 0, 1);
-    const size = clamp(W * 0.075, 24, 46);
+    const size = clamp(W * 0.075, 24, 46), by = Math.max(H * 0.27, view.trayBottom + size * 0.8);
     ctx.globalAlpha = al; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     ctx.font = '900 ' + size + 'px system-ui, sans-serif';
-    ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,20,32,.65)'; ctx.strokeText(b.text, W / 2, H * 0.27);
-    ctx.fillStyle = '#eafcff'; ctx.fillText(b.text, W / 2, H * 0.27);
+    ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,20,32,.65)'; ctx.strokeText(b.text, W / 2, by);
+    ctx.fillStyle = '#eafcff'; ctx.fillText(b.text, W / 2, by);
     if (b.sub) {
       ctx.font = '700 ' + Math.max(12, size * 0.34) + 'px system-ui, sans-serif';
-      ctx.lineWidth = 4; ctx.strokeText(b.sub, W / 2, H * 0.27 + size * 0.85);
-      ctx.fillStyle = '#9fdcee'; ctx.fillText(b.sub, W / 2, H * 0.27 + size * 0.85);
+      ctx.lineWidth = 4; ctx.strokeText(b.sub, W / 2, by + size * 0.85);
+      ctx.fillStyle = '#9fdcee'; ctx.fillText(b.sub, W / 2, by + size * 0.85);
     }
     ctx.globalAlpha = 1;
   }

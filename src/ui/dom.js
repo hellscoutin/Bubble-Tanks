@@ -6,7 +6,8 @@ export function initDom() {
   const ids = ['hud', 'waveLbl', 'waveFill', 'hpFill', 'shFill', 'hpTxt', 'xpFill', 'buildName', 'lvlLbl', 'build2', 'btnUp', 'upBadge',
     'touchBtns', 'btnDash', 'btnAuto', 'sndWave', 'btnMute', 'ovStart', 'ovPause', 'ovUp', 'ovMut', 'ovOver',
     'upTabs', 'upNodes', 'upSide', 'upPts', 'mutGrid', 'chassisGrid', 'bestLine',
-    'optSound', 'optTouch', 'optAuto', 'optAutoUp', 'optVibrate'];
+    'optSound', 'optTouch', 'optAuto', 'optAutoUp', 'optVibrate',
+    'quick', 'quickCards', 'quickPts', 'btnMutReroll'];
   for (const id of ids) el[id] = $(id);
 }
 
@@ -14,5 +15,6 @@ export function initDom() {
 export const ui = {
   state: 'menu',
   renderDirty: true,   // outside play the scene is only redrawn when something changed
-  resetClock: false    // set when leaving a menu so the paused time isn't simulated
+  resetClock: false,   // set when leaving a menu so the paused time isn't simulated
+  quick: false         // the level-up quick-pick tray is up
 };

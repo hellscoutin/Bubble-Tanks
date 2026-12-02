@@ -5,7 +5,8 @@ export const view = {
   DPR: 1,           // device pixel ratio actually used (capped at 2)
   VS: 1.125,        // world-to-screen zoom
   SAFE: { t: 0, r: 0, b: 0, l: 0 }, // safe-area insets, CSS px
-  hudBottom: 90     // screen y just below the HUD block
+  hudBottom: 90,    // screen y just below the HUD block
+  trayBottom: 0     // screen y below the quick-pick tray while it is open, else 0
 };
 export const cam = { x: 0, y: 0, px: 0, py: 0 };
 

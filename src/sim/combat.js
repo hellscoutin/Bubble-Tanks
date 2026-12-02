@@ -4,6 +4,9 @@
 import { G, grid, GRID_PAD, pushBuf, popBuf, shotPool, ebPool } from './state.js';
 import { active } from './hooks.js';
 import { ENEMY } from './enemies/registry.js';
+import { spawnEnemy } from './enemies/update.js';
+import { affixDeath } from './affixes.js';
+import { bossKilled } from './bosses.js';
 import { rnd, rand } from '../core/rng.js';
 import { TAU, clamp } from '../core/math.js';
 import { emit } from '../core/events.js';
@@ -39,17 +42,29 @@ export function enemiesNear(x, y, maxD) {
 }
 
 /* ---------- damage to enemies ---------- */
+// Shields (Shielded affix, Warden) soak damage before HP. Returns the damage left over.
+function absorb(e, dmg) {
+  if (e.shield <= 0) return dmg;
+  const a = Math.min(e.shield, dmg);
+  e.shield -= a;
+  if (e.shield <= 0) { e.shield = 0; emit('enemyShieldBreak', e); }
+  return dmg - a;
+}
 export function damageEnemy(e, dmg, kx, ky, crit) {
   if (e.dead) return;
-  e.hp -= dmg;
+  e.lastHit = G.time;
+  const left = absorb(e, dmg);
+  e.hp -= left;
   e.flash = 0.09;
   const km = e.frozT > 0 ? 0.3 : 1;
   e.vx += kx / e.mass * km; e.vy += ky / e.mass * km;
-  emit('enemyHit', e, dmg, crit);
+  emit('enemyHit', e, dmg, crit, left < dmg);
   if (e.hp <= 0) killEnemy(e); else sound('hit');
 }
 export function dotEnemy(e, amt) {
   if (e.dead) return;
+  e.lastHit = G.time;
+  amt = absorb(e, amt);
   e.hp -= amt; e.dotAcc += amt;
   if (e.dotAcc >= 4 || (e.hp <= 0 && e.dotAcc >= 1)) { addText(e.x, e.y - e.r - 4, String(Math.round(e.dotAcc)), '#b6ff8a', 11); e.dotAcc = 0; }
   if (e.hp <= 0) killEnemy(e);
@@ -85,11 +100,13 @@ export function killEnemy(e) {
     dropPickup('xp', e.x, e.y, xp / orbs, Math.cos(a) * rand(30, 120), Math.sin(a) * rand(30, 120));
   }
   if (e.type !== 'mite' && rnd() < (e.elite ? 0.4 : 0.05 + 0.04 * s.lucky)) dropPickup('heal', e.x, e.y, 14, rand(-40, 40), rand(-40, 40));
-  if (s.lucky && (e.type === 'boss' || rnd() < s.lucky * 0.01 * (e.elite ? 5 : 1))) dropPickup('prism', e.x, e.y, 0, rand(-60, 60), rand(-60, 60));
+  if (s.lucky && (e.guardian || rnd() < s.lucky * 0.01 * (e.elite ? 5 : 1))) dropPickup('prism', e.x, e.y, 0, rand(-60, 60), rand(-60, 60));
   const ks = active.onKill;
   for (let i = 0; i < ks.length; i++) ks[i].onKill(e);
   const T = ENEMY[e.type];
   if (T.onDeath) T.onDeath(e);
+  if (e.affixes !== null) affixDeath(e, spawnEnemy);
+  if (e.boss) bossKilled(e);
 }
 export function dropPickup(kind, x, y, val, vx, vy) {
   if (kind === 'xp' && G.pickups.length > PICKUP_FOLD) { // fold surplus into an existing orb instead of growing forever
@@ -129,7 +146,7 @@ export function pulse(x, y, r, dmg, color) {
   const bs = G.ebullets;
   for (let i = 0; i < bs.length; i++) {
     const b = bs[i];
-    if (!b.dead && Math.hypot(b.x - x, b.y - y) < r) { b.dead = true; burst(b.x, b.y, '#ffb0a0', 3, 80, 2); }
+    if (!b.dead && !b.heavy && Math.hypot(b.x - x, b.y - y) < r) { b.dead = true; burst(b.x, b.y, '#ffb0a0', 3, 80, 2); }
   }
 }
 export function chainArc(from, dmg, n) {
@@ -160,7 +177,7 @@ export function hurtPlayer(dmg) {
   if (dmg > 0) { p.hp -= dmg; p.hurtFlash = 0.3; }
   emit('playerHurt', taken, dmg, absorbed);
   const hs = active.onHurt;
-  for (let i = 0; i < hs.length; i++) hs[i].onHurt(p, dmg);
+  for (let i = 0; i < hs.length; i++) hs[i].onHurt(p, dmg, absorbed);
   if (p.hp <= 0) {
     const ls = active.onLethal;
     for (let i = 0; i < ls.length; i++) if (ls[i].onLethal(p)) return true;
@@ -194,7 +211,7 @@ export function spawnShot(kind, x, y, a, speed, r, dmg, pierce, life, col, extra
   const b = shotPool.get();
   b.kind = kind; b.x = x; b.y = y; b.px = x; b.py = y; b.vx = Math.cos(a) * speed; b.vy = Math.sin(a) * speed;
   b.r = r; b.dmg = dmg; b.pierce = pierce; b.knock = 50; b.cluster = 0; b.life = life; b.hit.length = 0; b.dead = false;
-  b.target = null; b.bounce = 0; b.surge = false; b.split = false; b.rail = false; b.col = col; b.fxAcc = 0;
+  b.target = null; b.bounce = 0; b.surge = false; b.split = false; b.rail = false; b.col = col; b.fxAcc = 0; b.barb = false;
   if (extra) {
     for (const k in extra) {
       if (k === 'hit') { const h = extra.hit; for (let i = 0; i < h.length; i++) b.hit.push(h[i]); }
@@ -204,14 +221,17 @@ export function spawnShot(kind, x, y, a, speed, r, dmg, pierce, life, col, extra
   G.bullets.push(b);
   return b;
 }
-export function enemyShoot(e, a, speed, dmg, r) {
-  if (G.ebullets.length > EBULLET_CAP) return;
+// heavy: a Lancer bolt; orbit guards and nova pulses can't pop it (dodge or dash through it instead)
+export function enemyShoot(e, a, speed, dmg, r, heavy) {
+  if (G.ebullets.length > EBULLET_CAP) return null;
   const s = G.player.s;
   speed *= s.ebSpeed;
   const b = ebPool.get();
   b.x = e.x + Math.cos(a) * e.r; b.y = e.y + Math.sin(a) * e.r; b.px = b.x; b.py = b.y;
   b.vx = Math.cos(a) * speed; b.vy = Math.sin(a) * speed; b.r = r || 6; b.dmg = dmg; b.life = 4.2 / s.ebSpeed; b.dead = false;
+  b.heavy = !!heavy;
   G.ebullets.push(b);
+  return b;
 }
 export function addHazard(h) {
   if (G.hazards.length > HAZARD_CAP && h.kind !== 'lure' && h.kind !== 'shell') return null;

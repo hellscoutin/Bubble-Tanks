@@ -1,3 +1,5 @@
+import { FUSIONS } from './fusions.js';
+
 // Run-long mutations, offered three at a time on guardian kills and every 5th level.
 export const MUTS = [
   { id: 'glass', name: 'Glass Cannon', desc: '+50% damage, but -30% max integrity.',
@@ -29,5 +31,14 @@ export const MUTS = [
   { id: 'luckystar', name: 'Lucky Star', desc: '+10% crit chance and +50% crit damage.',
     mods: [{ s: 'critChance', add: 0.1 }, { s: 'critMult', add: 0.5 }] }
 ];
+// The path each mutation leans toward, used to weight offers toward the player's build.
+export const MUT_PATH = {
+  glass: 'ord', rear: 'ord', ricochet: 'ord', bloat: 'ord', spray: 'ord', echo: 'ord', scatter: 'ord',
+  wind: 'hull', adren: 'hull', mirror: 'hull', titan: 'hull', overclock: 'thr', kinetic: 'thr',
+  novaheart: 'util', dilation: 'util', blood: 'volt', luckystar: 'volt', vamp: 'alch',
+  shrap: 'hang', magnetar: 'salv', fragile: 'salv'
+};
+// Mutations and fusions share the player's mutation slots (player.mut).
+export const ALL_MUTS = MUTS.concat(FUSIONS);
 export const MUT_BY_ID = {};
-for (const m of MUTS) MUT_BY_ID[m.id] = m;
+for (const m of ALL_MUTS) MUT_BY_ID[m.id] = m;

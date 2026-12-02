@@ -6,6 +6,9 @@ import { view, cam } from '../core/view.js';
 import { clamp, TAU } from '../core/math.js';
 import { ENEMY } from '../sim/enemies/registry.js';
 import { ARENA_R } from '../data/constants.js';
+import { AFFIX, shardPos, SHARD_N, SHARD_R } from '../sim/affixes.js';
+
+const SP = { x: 0, y: 0 };
 
 let VX0 = 0, VX1 = 0, VY0 = 0, VY1 = 0;
 // Call once per frame before drawing: the visible world rectangle, padded by `m`.
@@ -136,6 +139,23 @@ function drawEnemy(G, e) {
     ctx.setLineDash([7, 6]); circle(x, y, r + 7); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
   }
   ENEMY[e.type].draw(e, fill, toP);
+  // shield film (Shielded affix, Warden): a hexagon whose brightness follows what is left of it
+  if (e.shield > 0.5) {
+    const k = clamp(e.shield / (e.shieldCap || e.shield), 0, 1), rr = r + 8;
+    ctx.globalAlpha = 0.25 + 0.55 * k; ctx.strokeStyle = '#9fe8ff'; ctx.lineWidth = 2.5; ctx.beginPath();
+    for (let i = 0; i <= 6; i++) { const a = i * TAU / 6 + G.time * 0.6; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    ctx.stroke(); ctx.globalAlpha = 0.08 + 0.1 * k; ctx.fillStyle = '#9fe8ff'; ctx.fill(); ctx.globalAlpha = 1;
+  }
+  // orbiting shards
+  if (e.shardA !== undefined) {
+    for (let k = 0; k < SHARD_N; k++) {
+      shardPos(e, k, SP);
+      ctx.save(); ctx.translate(SP.x, SP.y); ctx.rotate(G.time * 5 + k);
+      ctx.fillStyle = '#ff9ce0'; ctx.strokeStyle = '#fff0fa'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(SHARD_R + 2, 0); ctx.lineTo(0, SHARD_R - 1); ctx.lineTo(-SHARD_R - 2, 0); ctx.lineTo(0, -SHARD_R + 1); ctx.closePath();
+      ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+  }
   // status overlays
   if (e.frozT > 0) {
     ctx.globalAlpha = 0.5; ctx.fillStyle = '#d8f4ff'; circle(x, y, r + 3); ctx.fill();
@@ -148,10 +168,19 @@ function drawEnemy(G, e) {
     circle(x, y, r + 6); ctx.stroke(); ctx.setLineDash([]);
   }
   ctx.globalAlpha = 1;
-  if (e.type !== 'boss' && e.maxHp >= 30 && e.hp < e.maxHp) {
+  if (!e.boss && e.maxHp >= 30 && e.hp < e.maxHp) {
     const w = r * 1.7, f = clamp(e.hp / e.maxHp, 0, 1);
     ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x - w / 2, y - r - 13, w, 4);
     ctx.fillStyle = e.elite ? '#ffe27a' : '#ff8fa6'; ctx.fillRect(x - w / 2, y - r - 13, w * f, 4);
+  }
+  // affix pips, one coloured dot per affix above the elite
+  if (e.affixes !== null && e.affixes.length) {
+    const n = e.affixes.length, py = y - r - 21;
+    for (let i = 0; i < n; i++) {
+      const px = x + (i - (n - 1) / 2) * 11;
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; circle(px, py, 5); ctx.fill();
+      ctx.fillStyle = AFFIX[e.affixes[i]].color; circle(px, py, 3.6); ctx.fill();
+    }
   }
 }
 export function drawEnemies(G) {
@@ -160,6 +189,25 @@ export function drawEnemies(G) {
     const e = es[i];
     if (vis(e.x, e.y, e.r + 120)) drawEnemy(G, e);
   }
+}
+
+// Enemy hazards: a Volatile blast fills in toward detonation; a shockwave ring expands.
+export function drawEHazards(G) {
+  const ctx = gfx.ctx, hs = G.ehazards;
+  for (let i = 0; i < hs.length; i++) {
+    const h = hs[i];
+    if (h.kind === 'blast') {
+      const k = clamp(h.t / h.delay, 0, 1);
+      ctx.globalAlpha = 0.1 + 0.25 * k; ctx.fillStyle = '#ff7a3c'; circle(h.x, h.y, h.r); ctx.fill();
+      ctx.globalAlpha = 0.85; ctx.strokeStyle = '#ffb27a'; ctx.lineWidth = 2.5; circle(h.x, h.y, h.r); ctx.stroke();
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = '#fff1e0'; ctx.lineWidth = 2; circle(h.x, h.y, h.r * k); ctx.stroke();
+    } else if (h.kind === 'wave' && h.rad > 0) {
+      const k = 1 - h.rad / h.maxR;
+      ctx.globalAlpha = 0.25 * k; ctx.strokeStyle = '#aab6ff'; ctx.lineWidth = h.w * 2.4; circle(h.x, h.y, h.rad); ctx.stroke();
+      ctx.globalAlpha = 0.9 * k + 0.1; ctx.strokeStyle = '#eef0ff'; ctx.lineWidth = 3; ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
 }
 
 export function drawAllies(G) {
@@ -192,7 +240,15 @@ export function drawBullets(G) {
   let bs = G.ebullets;
   for (let i = 0; i < bs.length; i++) {
     const b = bs[i];
-    if (!vis(b.x, b.y, b.r * 2)) continue;
+    if (!vis(b.x, b.y, b.r * 2 + 30)) continue;
+    if (b.heavy) {   // Lancer bolt: a long white-hot streak
+      const sp = Math.hypot(b.vx, b.vy) || 1, tx = b.x - b.vx / sp * 34, ty = b.y - b.vy / sp * 34;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.35; ctx.strokeStyle = '#ff6b8a'; ctx.lineWidth = b.r * 3.2; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.globalAlpha = 1; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = b.r * 1.2; ctx.stroke();
+      ctx.lineCap = 'butt';
+      continue;
+    }
     ctx.globalAlpha = 0.28; ctx.fillStyle = '#ff5a3c'; circle(b.x, b.y, b.r * 2); ctx.fill();
     ctx.globalAlpha = 1; ctx.fillStyle = '#ff7a59'; circle(b.x, b.y, b.r); ctx.fill();
     ctx.strokeStyle = '#ffe1d6'; ctx.lineWidth = 1.5; ctx.stroke();

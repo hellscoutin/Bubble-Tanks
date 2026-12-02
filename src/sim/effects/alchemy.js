@@ -10,7 +10,7 @@ defineEffect({
   id: 'statuses', when: s => s.slowAmt > 0 || s.poisDps > 0 || s.freeze > 0,
   onHit(e, dmg, src, proc) {
     if (!proc || e.dead) return;
-    const s = G.player.s, boss = e.type === 'boss';
+    const s = G.player.s, boss = e.boss;
     if (s.slowAmt > 0) { e.slowT = 1.5; e.slowAmt = Math.max(e.slowAmt, boss ? s.slowAmt * 0.5 : s.slowAmt); }
     if (s.poisDps > 0) { e.poisT = 3; e.poisDps = Math.max(e.poisDps, s.poisDps); }
     if (s.freeze > 0 && !boss && e.frozT <= 0 && rnd() < s.freeze) { e.frozT = 1.3; ring(e.x, e.y, e.r + 10, '#d8f4ff', 0.3); sound('freeze'); }

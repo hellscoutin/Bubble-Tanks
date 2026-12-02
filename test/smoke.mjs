@@ -5,6 +5,7 @@
 //
 //   node test/smoke.mjs            all chassis, 20 waves
 //   node test/smoke.mjs --waves 8  shorter run
+//   node test/smoke.mjs --seed-base 5000   other seeds (default 1000: chassis i uses seed 1000 + i)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { newGame, step } from '../src/sim/game.js';
 import { spawnEnemy } from '../src/sim/enemies/update.js';
@@ -22,6 +23,8 @@ import { STEP, ARENA_R } from '../src/data/constants.js';
 
 const argWaves = process.argv.indexOf('--waves');
 const WAVES = argWaves > 0 ? parseInt(process.argv[argWaves + 1], 10) : 20;
+const argSeed = process.argv.indexOf('--seed-base');
+const SEED_BASE = argSeed > 0 ? parseInt(process.argv[argSeed + 1], 10) : 1000;
 const MAX_SIM_S = 60 * 60;          // per chassis, simulated
 const STALL_S = 240;                // a wave still running after this long means something is stuck
 const LIMITS = { enemies: 250, bullets: 640, ebullets: 261, parts: 600, texts: 71, pickups: 400, hazards: 110, allies: 12 };
@@ -74,7 +77,8 @@ function drive(br) {
   let fx = 0, fy = 0, close = false;
   for (const e of G.enemies) {
     const dx = p.x - e.x, dy = p.y - e.y, d2 = dx * dx + dy * dy, d = Math.sqrt(d2) || 1;
-    if (d < 320) { const w = (320 - d) / 320; fx += dx / d * w * (1 + e.r / 30); fy += dy / d * w * (1 + e.r / 30); }
+    const rep = e.r < 12 ? 100 : 320;   // small fry can't catch the bot: let them come close and shoot them
+    if (d < rep) { const w = (rep - d) / rep; fx += dx / d * w * (1 + e.r / 30); fy += dy / d * w * (1 + e.r / 30); }
     if (d < e.r + p.r + 40) close = true;
   }
   for (const b of G.ebullets) {
@@ -97,7 +101,12 @@ function drive(br) {
   // aim like a player: lead the nearest enemy by the shot's travel time (the game's auto-aim does not lead,
   // so a strafing shooter at range can dodge it indefinitely)
   let best = null, bd = 700 * 700;
-  for (const e of G.enemies) { const d2 = (e.x - p.x) ** 2 + (e.y - p.y) ** 2; if (d2 < bd) { bd = d2; best = e; } }
+  for (const e of G.enemies) {
+    // like a player, focus a Warden in range first: popping it strips its pack's shields
+    const d2 = ((e.x - p.x) ** 2 + (e.y - p.y) ** 2) * (e.type === 'warden' ? 0.25 : 1);
+    if (d2 < bd) { bd = d2; best = e; }
+  }
+  if (best) bd = (best.x - p.x) ** 2 + (best.y - p.y) ** 2;
   if (best) {
     const t = Math.sqrt(bd) / p.s.bspeed;
     aim.vx = best.x + best.vx * t - p.x; aim.vy = best.y + best.vy * t - p.y;
@@ -160,7 +169,8 @@ function run(chassis, seed, opts) {
     if (opts.stopAt && steps >= opts.stopAt) break;
     if (G.wave >= opts.waves && G.waveState === 'inter') break;
     if (G.waveState === 'spawn' && G.time - G.waveStart > STALL_S) {
-      const left = G.enemies.map(e => `${e.type}@(${e.x.toFixed(0)},${e.y.toFixed(0)}) inside=${e.inside} hp=${e.hp.toFixed(0)}`).join('; ');
+      const ps = G.player.s, dps = ps.dmg * ps.barrels * ps.fireRate;
+      const left = G.enemies.map(e => `${e.type}${e.elite ? '*' + e.affixes.join('+') : ''}@(${e.x.toFixed(0)},${e.y.toFixed(0)}) hp=${e.hp.toFixed(0)}/${e.maxHp.toFixed(0)} sh=${e.shield.toFixed(0)}`).join('; ') + ` | player gun dps ${dps.toFixed(0)}, build ${G.build.title}`;
       throw new Error(`wave ${G.wave} stalled for ${STALL_S} s; queue ${G.queue.length}, left: ${left}`);
     }
   }
@@ -212,7 +222,7 @@ console.log(`\nchassis    waves  level  downs  first-down  sim-min  peak shots/p
 for (let i = 0; i < CHASSIS.length; i++) {
   const ch = CHASSIS[i];
   let r;
-  try { r = run(ch, 1000 + i, { juice: true, waves: WAVES }); }
+  try { r = run(ch, SEED_BASE + i, { juice: true, waves: WAVES }); }
   catch (e) { console.log(`${ch.id.padEnd(10)} FAIL: ${e.stack}`); failed = true; continue; }
   const reached = r.wave >= WAVES && r.waves.length >= WAVES && r.waves[WAVES - 1].clear > 0;
   if (!reached) failed = true;
