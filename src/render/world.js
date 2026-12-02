@@ -34,7 +34,7 @@ export function drawHazards(G) {
   const ctx = gfx.ctx, hs = G.hazards;
   for (let i = 0; i < hs.length; i++) {
     const h = hs[i];
-    if (!vis(h.x, h.y, (h.r || 30) + 10)) continue;
+    if (!vis(h.x, h.y, (h.kind === 'wake' ? Math.hypot(h.x2 - h.x, h.y2 - h.y) : (h.r || 30)) + 10)) continue;
     const t = clamp(h.life / h.max, 0, 1);
     if (h.kind === 'pool') {
       const fa = Math.min(1, t * 3);
@@ -44,6 +44,12 @@ export function drawHazards(G) {
     } else if (h.kind === 'fire') {
       ctx.globalAlpha = 0.32 * t; ctx.fillStyle = '#ff9a3c'; circle(h.x, h.y, h.r * (0.6 + 0.4 * t)); ctx.fill();
       ctx.globalAlpha = 0.5 * t; ctx.fillStyle = '#ffe0a0'; circle(h.x, h.y, h.r * 0.35 * t); ctx.fill();
+    } else if (h.kind === 'wake') {
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.25 * t; ctx.strokeStyle = '#9fd8ff'; ctx.lineWidth = h.r * 2.2;
+      ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(h.x2, h.y2); ctx.stroke();
+      ctx.globalAlpha = 0.8 * t; ctx.strokeStyle = '#eafcff'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.lineCap = 'butt';
     } else if (h.kind === 'mine') {
       orb(h.x, h.y, 8, '#ff8a6b', '#ffe0d6', 0.9);
       if (h.delay <= 0 && Math.sin(h.t * 8) > 0) { ctx.fillStyle = '#ff2a2a'; circle(h.x, h.y, 2.8); ctx.fill(); }
@@ -208,6 +214,15 @@ export function drawEHazards(G) {
       ctx.globalAlpha = 0.1 + 0.25 * k; ctx.fillStyle = '#ff7a3c'; circle(h.x, h.y, h.r); ctx.fill();
       ctx.globalAlpha = 0.85; ctx.strokeStyle = '#ffb27a'; ctx.lineWidth = 2.5; circle(h.x, h.y, h.r); ctx.stroke();
       ctx.globalAlpha = 0.9; ctx.strokeStyle = '#fff1e0'; ctx.lineWidth = 2; circle(h.x, h.y, h.r * k); ctx.stroke();
+    } else if (h.kind === 'lob') {
+      // landing circle shrinks to the blast radius as the shell falls; the shell arcs overhead
+      const k = clamp(h.t / h.flight, 0, 1);
+      ctx.globalAlpha = 0.12 + 0.2 * k; ctx.fillStyle = '#ffb347'; circle(h.x, h.y, h.r); ctx.fill();
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = '#ffe0a0'; ctx.lineWidth = 2; circle(h.x, h.y, h.r * (1.7 - 0.7 * k)); ctx.stroke();
+      ctx.globalAlpha = 0.5; circle(h.x, h.y, h.r); ctx.stroke();
+      const sx = h.sx + (h.x - h.sx) * k, sy = h.sy + (h.y - h.sy) * k - Math.sin(Math.PI * k) * 140;
+      ctx.globalAlpha = 0.25; ctx.fillStyle = '#000'; circle(h.sx + (h.x - h.sx) * k, h.sy + (h.y - h.sy) * k, 6); ctx.fill();
+      ctx.globalAlpha = 1; orb(sx, sy, 7, '#ffb347', '#fff0c8', 0.95);
     } else if (h.kind === 'wave' && h.rad > 0) {
       const k = 1 - h.rad / h.maxR;
       ctx.globalAlpha = 0.25 * k; ctx.strokeStyle = '#aab6ff'; ctx.lineWidth = h.w * 2.4; circle(h.x, h.y, h.rad); ctx.stroke();

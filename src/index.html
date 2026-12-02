@@ -51,7 +51,9 @@
     <div class="sub">Pop hostiles, drink their energy and evolve your craft. 8 chassis · 8 upgrade paths · 16 evolutions · 21 mutations.</div>
     <div class="secT">CHOOSE YOUR CHASSIS</div>
     <div id="chassisGrid"></div>
-    <button class="btn" id="btnPlay" style="margin-top:12px">DIVE IN</button>
+    <button class="opt mini" id="optUnlockAll">Sandbox: unlock all chassis</button>
+    <div id="startRow"><button class="btn" id="btnPlay">DIVE IN</button><button class="btn daily" id="btnDaily">DAILY RUN</button></div>
+    <div class="sub" id="dailyLine"></div>
     <div class="keys">
       <div id="keysDesk"><b>DESKTOP</b><kbd>WASD</kbd> move · mouse aim · click fire · <kbd>Space</kbd> dash · <kbd>Q</kbd> overdrive<br><kbd>E</kbd> upgrade tree · <kbd>1</kbd>–<kbd>3</kbd> quick picks · <kbd>F</kbd> auto-fire · <kbd>P</kbd> pause · <kbd>M</kbd> mute</div>
       <div><b>TOUCH</b>Left thumb: move stick · Right thumb: aim &amp; fire<br>AUTO aims and fires for you · DASH, or a quick tap on the right side, to dodge · OD fires Overdrive</div>
@@ -71,6 +73,7 @@
       <button class="opt" id="optVibrate">Vibration</button>
       <button class="opt" id="optShake">Screen shake</button>
       <button class="opt" id="optFull">Fullscreen</button>
+      <button class="opt" id="optUnlockAllP">Unlock all chassis</button>
     </div>
     <button class="btn" id="btnResume">RESUME</button>
     <button class="btn alt" id="btnUpFromPause">UPGRADES</button>
@@ -104,10 +107,20 @@
   </div>
 </div>
 
+<div class="ov" id="ovMod">
+  <div class="panel mid">
+    <h2 style="color:#8fd6ff" id="modTitle">SECTOR 1</h2>
+    <div class="sub" style="margin-bottom:0">Choose the current for this sector: a risk for a reward. Keys <kbd>1</kbd>–<kbd>3</kbd>.</div>
+    <div id="modGrid"></div>
+  </div>
+</div>
+
 <div class="ov" id="ovOver">
   <div class="panel">
     <h2>BUBBLE BURST</h2>
     <div class="sub" id="overSub"></div>
+    <div class="sub" id="overDaily"></div>
+    <div class="sub" id="overUnlock"></div>
     <div class="stats">
       <div>SCORE<b id="stScore">0</b></div>
       <div>WAVE<b id="stWave">1</b></div>

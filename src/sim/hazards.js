@@ -3,6 +3,7 @@ import { G, grid, GRID_PAD, pushBuf, popBuf } from './state.js';
 import { explode, playerHit } from './combat.js';
 import { shake } from './fx.js';
 import { active } from './hooks.js';
+import { segDist2 } from '../core/math.js';
 
 function blast(kind, h) {
   const bl = active.onBlast;
@@ -39,6 +40,21 @@ export function updateHazards(dt) {
           if (e.dead) continue;
           const dx = e.x - h.x, dy = e.y - h.y, rr = h.r + e.r * 0.6;
           if (dx * dx + dy * dy < rr * rr) playerHit(e, h.dmg * 0.3, 0, 0, 'dot');
+        }
+        popBuf();
+      }
+      if (h.life <= 0) h.dead = true;
+    } else if (h.kind === 'wake') {
+      // Gauss Wake: a charged line that burns enemies along it
+      h.t -= dt;
+      if (h.t <= 0) {
+        h.t = 0.3;
+        const mx = h.x2 - h.x, my = h.y2 - h.y, pad = h.r + GRID_PAD;
+        const c = grid.queryBox(Math.min(h.x, h.x2) - pad - grid.maxR, Math.min(h.y, h.y2) - pad - grid.maxR,
+          Math.max(h.x, h.x2) + pad + grid.maxR, Math.max(h.y, h.y2) + pad + grid.maxR, pushBuf());
+        for (let j = 0; j < c.length; j++) {
+          const e = c[j];
+          if (!e.dead && segDist2(h.x, h.y, mx, my, e.x, e.y) < (h.r + e.r) ** 2) playerHit(e, h.dmg * 0.3, 0, 0, 'dot');
         }
         popBuf();
       }

@@ -8,17 +8,23 @@ import { nodeState, pathPoints, buildInfo, buyNode, offerMutations, rerollMutati
 import { previewNode, quickPicks } from '../sim/preview.js';
 import { fusionsFor } from '../data/fusions.js';
 import { view } from '../core/view.js';
+import { chooseSectorMod } from '../sim/waves.js';
+import { utcDate, dailySeed, dailyChassis, dailyKey } from '../meta/daily.js';
+import { UNLOCKS } from '../meta/unlocks.js';
+import { meta, chassisOpen, unlockAll, setUnlockAll, startRunMeta, checkUnlocks } from './meta.js';
 import { addText, ring, sound } from '../sim/fx.js';
 import { PATHS, NODE } from '../data/paths.js';
 import { ALL_MUTS, MUT_BY_ID } from '../data/mutations.js';
 import { CHASSIS, chassisById } from '../data/chassis.js';
 import { CAP_REQ } from '../data/constants.js';
+import { ASC_REQ } from '../data/ascensions.js';
 import { on } from '../core/events.js';
 import { opt, resetInput } from '../core/input.js';
 import { store, load } from '../core/storage.js';
 import { initAudio, isMuted, setMuted } from '../fx/audio.js';
 
 export let chassisId = chassisById(load('ff_chassis') || 'scout').id;
+if (!chassisOpen(chassisId)) chassisId = 'scout';
 let best = parseInt(load('ff_best') || '0', 10) || 0;
 export function setChassis(id) { chassisId = chassisById(id).id; store('ff_chassis', chassisId); renderChassis(); }
 
@@ -29,6 +35,7 @@ export function showOnly(ov) {
   el.ovUp.classList.toggle('show', ov === 'up');
   el.ovMut.classList.toggle('show', ov === 'mut');
   el.ovOver.classList.toggle('show', ov === 'over');
+  el.ovMod.classList.toggle('show', ov === 'mod');
 }
 export function setState(s) {
   ui.state = s;
@@ -48,6 +55,7 @@ export function refreshOptions() {
   el.optFull.style.display = fsOk ? '' : 'none';
   const fsOn = !!(document.fullscreenElement || document.webkitFullscreenElement);
   el.optFull.textContent = 'Fullscreen + landscape: ' + (fsOn ? 'ON' : 'OFF'); el.optFull.classList.toggle('on', fsOn);
+  el.optUnlockAllP.textContent = 'Unlock all chassis (sandbox): ' + (unlockAll() ? 'ON' : 'OFF'); el.optUnlockAllP.classList.toggle('on', unlockAll());
   el.sndWave.style.display = muted ? 'none' : '';
   el.btnMute.style.opacity = muted ? '0.55' : '1';
   el.btnAuto.classList.toggle('on', opt.auto);
@@ -76,9 +84,11 @@ export function toggleFullscreen() {
 
 /* ---------- run flow ---------- */
 function resumeClock() { ui.resetClock = true; }
-export function startGame(seed) {
+export function startGame(seed, daily) {
   initAudio();
-  newGame(chassisId, seed);
+  newGame(daily ? dailyChassis(daily) : chassisId, seed);
+  G.daily = daily || '';
+  startRunMeta();
   resetInput();
   resetHud();
   showOnly('');
@@ -111,6 +121,16 @@ export function gameOver() {
   $('stWave').textContent = String(G.wave);
   $('stLevel').textContent = String(G.player.level);
   $('stKills').textContent = String(G.kills);
+  const fresh = checkUnlocks().concat(meta.fresh.filter((v, i, a) => a.indexOf(v) === i));
+  const uniq = fresh.filter((v, i, a) => a.indexOf(v) === i);
+  el.overUnlock = $('overUnlock');
+  el.overUnlock.textContent = uniq.length ? 'Unlocked: ' + uniq.map(id => chassisById(id).name).join(', ') + ' — pick it on the start screen' : '';
+  const od = $('overDaily');
+  if (G.daily) {
+    const key = dailyKey(G.daily), prev = parseInt(load(key) || '0', 10) || 0;
+    if (G.score > prev) store(key, String(G.score));
+    od.textContent = 'Daily run ' + G.daily + ' · ' + (G.score > prev ? 'new daily best!' : 'daily best ' + prev);
+  } else od.textContent = '';
   const mc = mutCount(G.player);
   $('overSub').textContent = (newBest ? 'New best! ' : 'Best: ' + best + ' · ') + G.player.chassis.name + ' → ' + G.build.title + (mc ? ' · ' + mc + ' mutation' + (mc > 1 ? 's' : '') : '');
   showOnly('over'); setState('over');
@@ -120,10 +140,40 @@ export function gameOver() {
 export function renderChassis() {
   let html = '';
   for (const C of CHASSIS) {
-    html += '<button class="chs' + (C.id === chassisId ? ' on' : '') + '" data-ch="' + C.id + '"><div class="cn"><i style="background:' + C.color + '"></i>' +
-            C.name.toUpperCase() + '</div><div class="cd">' + C.desc + '</div></button>';
+    const open = chassisOpen(C.id);
+    html += '<button class="chs' + (C.id === chassisId ? ' on' : '') + (open ? '' : ' locked') + '" data-ch="' + C.id + '"><div class="cn"><i style="background:' + C.color + '"></i>' +
+            (open ? '' : '🔒 ') + C.name.toUpperCase() + '</div><div class="cd">' + C.desc + '</div>' +
+            (open ? '' : '<div class="lockreq">' + UNLOCKS[C.id].desc + '</div>') + '</button>';
   }
   el.chassisGrid.innerHTML = html;
+  const date = utcDate(), best = parseInt(load(dailyKey(date)) || '0', 10) || 0;
+  el.dailyLine.textContent = 'Daily run ' + date + ' (UTC) · ' + chassisById(dailyChassis(date)).name + ' · same seed for everyone' + (best ? ' · your best ' + best : '');
+  el.optUnlockAll.textContent = 'Sandbox: all chassis unlocked — ' + (unlockAll() ? 'ON' : 'OFF');
+  el.optUnlockAll.classList.toggle('on', unlockAll());
+}
+export function startDaily() { const d = utcDate(); startGame(dailySeed(d), d); }
+function toggleUnlockAll() {
+  setUnlockAll(!unlockAll());
+  if (!chassisOpen(chassisId)) { chassisId = 'scout'; store('ff_chassis', chassisId); }
+  renderChassis(); refreshOptions();
+}
+
+/* ---------- sector modifier picker ---------- */
+export let modOffer = [];
+export function openModPicker() {
+  if (ui.state !== 'play' || !G || G.waveState !== 'modwait' || !G.modOffer) return;
+  modOffer = G.modOffer;
+  el.modTitle.textContent = 'SECTOR ' + (Math.floor(G.wave / 5) + 1);
+  el.modGrid.innerHTML = modOffer.map((m, i) => '<button class="mod" data-mod="' + m.id + '"><div class="mn">' + m.name + '</div><div class="md">' + m.desc + '</div><div class="mk">PRESS ' + (i + 1) + '</div></button>').join('');
+  resetInput(); upOpenedAt = performance.now();
+  showOnly('mod'); setState('modpick');
+  sound('wave');
+}
+export function pickSectorMod(id, immediate) {
+  if (ui.state !== 'modpick' || (!immediate && performance.now() - upOpenedAt < 380)) return;
+  if (!chooseSectorMod(id)) return;
+  sound('buy');
+  resetInput(); showOnly(''); setState('play'); resumeClock();
 }
 
 /* ---------- upgrade menu ---------- */
@@ -139,10 +189,12 @@ function nodeHtml(p, N, cap, P) {
   else if (st === 'lock') cls += ' lock';
   else if (st === 'excl') cls += ' excl';
   else cls += ' no';
-  const tier = cap ? (t ? 'OWNED' : (st === 'excl' ? 'LOCKED OUT' : 'EVOLVE')) : (t >= N.max ? 'MAX' : t + '/' + N.max);
+  const asc = NODE[N.id].asc;
+  const tier = cap ? (t ? 'OWNED' : (st === 'excl' ? 'LOCKED OUT' : asc ? 'ASCEND' : 'EVOLVE')) : (t >= N.max ? 'MAX' : t + '/' + N.max);
   let pips = '';
   if (!cap) { for (let k = 0; k < N.max; k++) pips += '<i' + (k < t ? ' class="f"' : '') + '></i>'; pips = '<div class="pips">' + pips + '</div>'; }
-  const req = st === 'lock' ? '<div class="req">Needs ' + N.req + ' points in ' + P.name + '</div>' : '';
+  const req = st !== 'lock' ? '' : '<div class="req">' + (asc && !p.up[N.parent] ? 'Needs ' + NODE[N.parent].def.name + ' and ' + N.req + ' points'
+    : 'Needs ' + N.req + ' points in ' + P.name) + '</div>';
   const pts = pathPoints(p, P);
   const gate = N.req > 0 && !cap ? '<span class="gch' + (pts >= N.req ? ' met' : '') + '">' + N.req + ' PTS</span>' : '';
   let extra = '';
@@ -167,7 +219,7 @@ export function renderUpgrades() {
   for (let i = 0; i < PATHS.length; i++) {
     const T = PATHS[i];
     let avail = false;
-    for (const n of T.nodes.concat(T.caps)) if (nodeState(p, n.id) === 'ok') avail = true;
+    for (const n of T.nodes.concat(T.caps, T.asc)) if (nodeState(p, n.id) === 'ok') avail = true;
     html += '<button class="tab' + (i === upTab ? ' sel' : '') + (avail ? ' avail' : '') + '" data-tab="' + i + '" style="color:' + T.color + '">' +
             (i + 1) + ' ' + T.name + '<b>' + pathPoints(p, T) + '</b></button>';
   }
@@ -176,9 +228,9 @@ export function renderUpgrades() {
   const P = PATHS[upTab], pts = pathPoints(p, P);
   html = '<div class="pathHead">' + P.name + ' · ' + P.title + ' LINE<span>' + P.flavor + '</span></div>';
   // gate track: points invested against the 2 / 3 / 6 point gates
-  html += '<div class="gateBar"><i style="width:' + (Math.min(pts, CAP_REQ) / CAP_REQ * 100).toFixed(1) + '%"></i>';
-  for (const [g, lbl] of [[2, 'TIER 2'], [3, 'TIER 3'], [CAP_REQ, 'EVOLVE']]) {
-    const left = (g / CAP_REQ * 100).toFixed(1) + '%';
+  html += '<div class="gateBar"><i style="width:' + (Math.min(pts, ASC_REQ) / ASC_REQ * 100).toFixed(1) + '%"></i>';
+  for (const [g, lbl] of [[2, 'TIER 2'], [3, 'TIER 3'], [CAP_REQ, 'EVOLVE'], [ASC_REQ, 'ASCEND']]) {
+    const left = (g / ASC_REQ * 100).toFixed(1) + '%';
     html += '<span class="gm' + (pts >= g ? ' on' : '') + '" style="left:' + left + '">' + g + '</span><span class="gl" style="left:' + left + '">' + lbl + '</span>';
   }
   html += '</div><div class="grid2">';
@@ -188,6 +240,8 @@ export function renderUpgrades() {
   for (const n of gated) html += nodeHtml(p, n, false, P);
   html += '</div><div class="gate' + (pts >= CAP_REQ ? ' met' : '') + '"><span>' + CAP_REQ + ' POINTS · EVOLUTION · CHOOSE ONE · ' + Math.min(pts, CAP_REQ) + ' / ' + CAP_REQ + '</span></div><div class="grid2">';
   for (const c of P.caps) html += nodeHtml(p, c, true, P);
+  html += '</div><div class="gate' + (pts >= ASC_REQ ? ' met' : '') + '"><span>' + ASC_REQ + ' POINTS · ASCENSION OF YOUR EVOLUTION · ' + Math.min(pts, ASC_REQ) + ' / ' + ASC_REQ + '</span></div><div class="grid2">';
+  for (const a of P.asc) html += nodeHtml(p, a, true, P);
   html += '</div>';
   el.upNodes.innerHTML = html;
   el.upNodes.style.color = P.color;
@@ -230,10 +284,10 @@ export function openUpgrades() {
   upOpenedAt = performance.now();
   // jump to an invested path with something affordable if the current tab has nothing to buy
   const p = G.player;
-  let ok = PATHS[upTab].nodes.concat(PATHS[upTab].caps).some(n => nodeState(p, n.id) === 'ok');
+  let ok = PATHS[upTab].nodes.concat(PATHS[upTab].caps, PATHS[upTab].asc).some(n => nodeState(p, n.id) === 'ok');
   if (!ok && p.points > 0) {
     for (let i = 0; i < PATHS.length && !ok; i++) {
-      if (pathPoints(p, PATHS[i]) > 0 && PATHS[i].nodes.concat(PATHS[i].caps).some(n => nodeState(p, n.id) === 'ok')) { upTab = i; ok = true; }
+      if (pathPoints(p, PATHS[i]) > 0 && PATHS[i].nodes.concat(PATHS[i].caps, PATHS[i].asc).some(n => nodeState(p, n.id) === 'ok')) { upTab = i; ok = true; }
     }
   }
   renderUpgrades();
@@ -318,7 +372,7 @@ export function renderQuick() {
   let html = '';
   quickIds.forEach((id, i) => {
     const N = NODE[id], P = N.path, t = p.up[id];
-    const tier = N.cap ? 'EVOLVE' : (t + 1) + '/' + N.def.max;
+    const tier = N.cap ? 'EVOLVE' : N.asc ? 'ASCEND' : (t + 1) + '/' + N.def.max;
     const d = previewNode(p, id, 2).map(x => x.text).join(' · ');
     html += '<button class="qc" data-q="' + i + '" style="color:' + P.color + '"><div class="qn"><span>' + N.def.name + '</span><i>' + tier + '</i></div>' +
             '<div class="qp">' + (i + 1) + ' · ' + P.name + '</div><div class="qd">' + (d || N.def.desc) + '</div></button>';
@@ -360,6 +414,13 @@ export function initMenus(toggleAuto, setTouchUI) {
   bind('optAuto', toggleAuto);
   bind('optAutoUp', () => { opt.levelUp = LEVELUP_NEXT[opt.levelUp]; store('ff_levelup', opt.levelUp); refreshOptions(); });
   bind('btnMutReroll', rerollMutation);
+  bind('btnDaily', startDaily);
+  bind('optUnlockAll', toggleUnlockAll);
+  bind('optUnlockAllP', toggleUnlockAll);
+  el.modGrid.addEventListener('click', (e) => {
+    const b = e.target.closest ? e.target.closest('[data-mod]') : null;
+    if (b) { initAudio(); pickSectorMod(b.getAttribute('data-mod')); }
+  });
   bind('optShake', () => { opt.shakeK = opt.shakeK >= 1 ? 0.4 : opt.shakeK > 0 ? 0 : 1; store('ff_shake', String(opt.shakeK)); refreshOptions(); });
   bind('optFull', toggleFullscreen);
   document.addEventListener('fullscreenchange', refreshOptions);
@@ -386,6 +447,7 @@ export function initMenus(toggleAuto, setTouchUI) {
     const b = e.target.closest ? e.target.closest('[data-ch]') : null;
     if (!b) return;
     initAudio();
+    if (!chassisOpen(b.getAttribute('data-ch'))) { sound('deny'); return; }
     setChassis(b.getAttribute('data-ch'));
     sound('pick');
   });

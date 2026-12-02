@@ -25,6 +25,7 @@ defineEffect({
     if (!p.phoenixReady) return false;
     p.phoenixReady = false; p.hp = p.s.maxHp * 0.5; p.invuln = 2;
     pulse(p.x, p.y, 260, p.s.power * 4 + 30, '#ffb347');
+    if (p.s.ashen) { G.warpT = Math.max(G.warpT, 3); p.shield = p.s.maxShield; }   // Ashen Rebirth
     setBanner('PHOENIX', 'Reborn from the foam');
     emit('phoenix', p);
     return true;

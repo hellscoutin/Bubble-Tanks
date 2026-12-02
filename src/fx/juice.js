@@ -5,7 +5,8 @@ import { on } from '../core/events.js';
 import { opt } from '../core/input.js';
 import { crand } from '../core/math.js';
 import { G } from '../sim/state.js';
-import { burst, ring, addText, shake, sound, hitStop } from '../sim/fx.js';
+import { burst, ring, addText, shake, sound, hitStop, setBanner } from '../sim/fx.js';
+import { NODE } from '../data/paths.js';
 
 function vibrate(ms) {
   if (!opt.vibrate) return;
@@ -105,6 +106,15 @@ export function attachJuice() {
   });
   on('enemyShieldBreak', (e) => { ring(e.x, e.y, e.r + 12, '#9fe8ff', 0.3); sound('freeze'); });
 
+  // the evolution moment: flash, expanding rings, a beat of slow motion and a banner
+  on('evolve', (id) => {
+    const p = G.player, N = NODE[id];
+    G.flash = Math.max(G.flash, 0.45); G.slowT = Math.max(G.slowT, 0.5);
+    for (let i = 0; i < 3; i++) ring(p.x, p.y, 70 + i * 70, i === 1 ? '#ffffff' : N.path.color, 0.55 + i * 0.12);
+    burst(p.x, p.y, N.path.color, 24, 320, 3.5);
+    setBanner(N.asc ? 'ASCENDED' : 'EVOLVED', N.def.name.toUpperCase());
+    shake(6); vibrate([40, 40, 90]);
+  });
   on('odReady', () => { sound('ready'); vibrate(30); });
   on('overdrive', () => { sound('overdrive'); hitStop(0.05, 0.3); G.flash = Math.max(G.flash, 0.15); vibrate([30, 30, 60]); });
 

@@ -20,7 +20,7 @@ defineEffect({
   onWaveClear(info) {
     const p = G.player;
     p.midasCount++;
-    if (p.midasCount % 3 === 0) { p.points++; info.sub += ' · Midas +1 point'; addText(p.x, p.y - p.r - 24, '+1 POINT', '#ffe27a', 16); }
+    if (p.midasCount % (p.s.goldenAge ? 2 : 3) === 0) { p.points++; info.sub += ' · Midas +1 point'; addText(p.x, p.y - p.r - 24, '+1 POINT', '#ffe27a', 16); }
   }
 });
 
@@ -29,6 +29,6 @@ defineEffect({
   onPickup(kind) {
     if (kind !== 'xp') return;
     const p = G.player;
-    p.shield = Math.min(p.s.maxShield, p.shield + 1.5);
+    p.shield = Math.min(p.s.maxShield, p.shield + (p.s.reclaimer ? 3 : 1.5));
   }
 });

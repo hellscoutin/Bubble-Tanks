@@ -8,3 +8,4 @@ import './alchemy.js';
 import './hangar.js';
 import './salvage.js';
 import './fusions.js';
+import './ascensions.js';

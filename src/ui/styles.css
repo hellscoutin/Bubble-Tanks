@@ -231,3 +231,20 @@ body.touch .hbtn.od { display: none; }
 .tbtn.od.ready { opacity: 1; border-color: #ffe27a; box-shadow: 0 0 14px rgba(255,226,122,.6); }
 #status { display: flex; gap: 4px; flex-wrap: wrap; }
 #status .pill { font-size: 9.5px; font-weight: 800; letter-spacing: .05em; padding: 1px 6px; border-radius: 7px; background: rgba(4,16,26,.72); border: 1px solid currentColor; line-height: 1.4; }
+
+/* start screen: daily run, sandbox toggle, locked chassis */
+#startRow { display: flex; justify-content: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.btn.daily { background: linear-gradient(180deg, #ffe9a8, #ffb347); color: #2a1c00; box-shadow: 0 5px 14px rgba(255,179,71,.35), inset 0 1px 0 rgba(255,255,255,.6); }
+#dailyLine { margin: 6px 0 0; font-size: 12px; }
+.opt.mini { margin-top: 8px; padding: 5px 10px; font-size: 11px; }
+.chs.locked { opacity: .5; cursor: default; }
+.chs.locked .cn i { filter: grayscale(1); }
+.chs .lockreq { font-size: 10px; color: #ffcf7a; font-weight: 800; margin-top: 3px; }
+#modGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin: 12px 0 4px; }
+@media (max-width: 560px) { #modGrid { grid-template-columns: 1fr; } }
+.mod { padding: 14px 10px; border-radius: 16px; cursor: pointer; color: var(--ink); font: inherit; touch-action: manipulation;
+       background: radial-gradient(circle at 30% 20%, rgba(143,214,255,.18), rgba(255,255,255,.03)); border: 1.5px solid rgba(143,214,255,.5); }
+.mod:hover { border-color: #8fd6ff; }
+.mod .mn { font-weight: 900; font-size: 15px; color: #8fd6ff; }
+.mod .md { font-size: 12px; color: var(--dim); margin-top: 6px; line-height: 1.4; }
+.mod .mk { font-size: 10px; margin-top: 8px; color: #7aa4b3; letter-spacing: .1em; font-weight: 800; }

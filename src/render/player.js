@@ -2,6 +2,7 @@
 // and shell rings (hull), seeker pods and orbit guards (utility), vials (alchemy), and auras.
 import { gfx, circle, orb } from './gfx.js';
 import { clamp, TAU } from '../core/math.js';
+import { PATHS } from '../data/paths.js';
 
 export function drawPlayer(G) {
   const ctx = gfx.ctx, p = G.player, s = p.s, u = p.up, x = p.x, y = p.y, r = p.r;
@@ -123,5 +124,116 @@ export function drawPlayer(G) {
     orb(x + Math.cos(a) * (r * 0.7), y + Math.sin(a) * (r * 0.7), 3.5, vc, '#ffffff', 0.9);
   }
   ctx.globalAlpha = 1;
+  drawEvolutions(G, p, x, y, r);
   orb(x, y, Math.max(6, r * 0.42), accent, '#ffffff', 0.95);              // core tinted by dominant path
+}
+
+// Each evolution changes the hull's silhouette; an ascension adds a slow double ring in its path's colour.
+function poly(ctx, cx, cy, rad, n, rot) {
+  ctx.beginPath();
+  for (let i = 0; i <= n; i++) { const a = rot + i * TAU / n; ctx.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad); }
+}
+function drawEvolutions(G, p, x, y, r) {
+  const ctx = gfx.ctx, u = p.up, t = G.time, back = p.aim + Math.PI;
+  ctx.lineJoin = 'round';
+  if (u.fortress) {                                   // hex plating
+    ctx.fillStyle = '#1f7a52'; ctx.strokeStyle = '#b8ffd9'; ctx.lineWidth = 1.4;
+    for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + 0.3; poly(ctx, x + Math.cos(a) * r * 0.86, y + Math.sin(a) * r * 0.86, r * 0.26, 6, a); ctx.fill(); ctx.stroke(); }
+  }
+  if (u.phoenix) {                                    // ember wings trailing behind
+    for (let i = -2; i <= 2; i++) {
+      const a = back + i * 0.32, l = r * (1.25 + 0.15 * Math.sin(t * 9 + i));
+      ctx.globalAlpha = 0.75; ctx.fillStyle = i % 2 ? '#ff8a3c' : '#ffd28a';
+      ctx.beginPath(); ctx.moveTo(x + Math.cos(a - 0.18) * r * 0.8, y + Math.sin(a - 0.18) * r * 0.8);
+      ctx.lineTo(x + Math.cos(a) * (r + l), y + Math.sin(a) * (r + l)); ctx.lineTo(x + Math.cos(a + 0.18) * r * 0.8, y + Math.sin(a + 0.18) * r * 0.8); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (u.phase) {                                      // translucent phase hulls lagging behind
+    for (let k = 1; k <= 2; k++) {
+      ctx.globalAlpha = 0.22 / k; ctx.strokeStyle = '#b9a4ff'; ctx.lineWidth = 2;
+      circle(x + Math.cos(back) * k * 7, y + Math.sin(back) * k * 7, r + 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (u.slip) {                                       // streamlines
+    ctx.strokeStyle = '#cfefff'; ctx.lineWidth = 1.5;
+    for (let i = -1; i <= 1; i++) {
+      const a = back + i * 0.5, l = r * (1.6 + 0.4 * Math.sin(t * 12 + i));
+      ctx.globalAlpha = 0.45; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.lineTo(x + Math.cos(back + i * 0.2) * (r + l), y + Math.sin(back + i * 0.2) * (r + l)); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (u.halo) {                                       // a gold halo above the hull
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.ellipse(x, y - r * 1.15, r * 0.7, r * 0.22, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  if (u.hive) {                                       // a ring of drone pods
+    ctx.fillStyle = '#6d3fb8'; ctx.strokeStyle = '#e2ccff'; ctx.lineWidth = 1.2;
+    for (let i = 0; i < 6; i++) { const a = -t * 0.8 + i * TAU / 6; poly(ctx, x + Math.cos(a) * (r + 9), y + Math.sin(a) * (r + 9), 4.5, 6, a); ctx.fill(); ctx.stroke(); }
+  }
+  if (u.storm) {                                      // voltaic coil
+    ctx.strokeStyle = '#fff06a'; ctx.lineWidth = 1.8; ctx.globalAlpha = 0.85; ctx.beginPath();
+    for (let i = 0; i <= 24; i++) { const a = t * 1.5 + i * TAU / 24, rr = r + 5 + (i % 2 ? 4 : 0); ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  if (u.tesla) {                                      // three tesla prongs with charged tips
+    for (let i = 0; i < 3; i++) {
+      const a = t * 0.6 + i * TAU / 3, tx = x + Math.cos(a) * (r + 11), ty = y + Math.sin(a) * (r + 11);
+      ctx.strokeStyle = '#d9cf5a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r * 0.9, y + Math.sin(a) * r * 0.9); ctx.lineTo(tx, ty); ctx.stroke();
+      orb(tx, ty, 3.6, Math.sin(t * 20 + i) > 0 ? '#ffffff' : '#fff06a', '#ffffff', 0.95);
+    }
+  }
+  if (u.zero) {                                       // ice crystals
+    ctx.fillStyle = '#d8f4ff'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
+    for (let i = 0; i < 6; i++) {
+      const a = i * TAU / 6 + 0.5, l = r + 9;
+      ctx.beginPath(); ctx.moveTo(x + Math.cos(a - 0.14) * r * 0.9, y + Math.sin(a - 0.14) * r * 0.9); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+      ctx.lineTo(x + Math.cos(a + 0.14) * r * 0.9, y + Math.sin(a + 0.14) * r * 0.9); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  }
+  if (u.plague) {                                     // drifting spores
+    for (let i = 0; i < 5; i++) {
+      const a = t * 0.9 + i * TAU / 5, rr = r + 8 + Math.sin(t * 3 + i) * 3;
+      orb(x + Math.cos(a) * rr, y + Math.sin(a) * rr, 3 + (i % 2), '#9dff6a', '#e6ffd6', 0.8);
+    }
+  }
+  if (u.carrier) {                                    // hangar bays
+    ctx.fillStyle = '#7a3324'; ctx.strokeStyle = '#ffb7a3'; ctx.lineWidth = 1.4;
+    for (let i = 0; i < 4; i++) {
+      const a = i * TAU / 4 + Math.PI / 4;
+      ctx.save(); ctx.translate(x + Math.cos(a) * (r + 3), y + Math.sin(a) * (r + 3)); ctx.rotate(a);
+      ctx.fillRect(-3, -6, 7, 12); ctx.strokeRect(-3, -6, 7, 12); ctx.restore();
+    }
+  }
+  if (u.siege) {                                      // mortar tubes on the back
+    for (const s of [-1, 1]) {
+      const a = back + s * 0.45;
+      ctx.save(); ctx.translate(x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8); ctx.rotate(a);
+      ctx.fillStyle = '#5a2c25'; ctx.strokeStyle = '#ffb7a3'; ctx.lineWidth = 1.5; ctx.fillRect(0, -5, 12, 10); ctx.strokeRect(0, -5, 12, 10); ctx.restore();
+    }
+  }
+  if (u.midas) {                                      // a gold rim that glints
+    ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 3; ctx.globalAlpha = 0.9; circle(x, y, r + 1.5); ctx.stroke();
+    const g = t * 2 % TAU; ctx.globalAlpha = 1; ctx.fillStyle = '#fffbe6'; circle(x + Math.cos(g) * (r + 1.5), y + Math.sin(g) * (r + 1.5), 2.6); ctx.fill();
+  }
+  if (u.scrap) {                                      // bolted-on scrap plates
+    ctx.fillStyle = '#7b8794'; ctx.strokeStyle = '#dfe7ef'; ctx.lineWidth = 1.2;
+    for (let i = 0; i < 5; i++) { const a = i * TAU / 5 + 0.2; poly(ctx, x + Math.cos(a) * r * 0.92, y + Math.sin(a) * r * 0.92, r * 0.2, 4, a + i); ctx.fill(); ctx.stroke(); }
+  }
+  if (u.rail) {                                       // charge rings along the rail
+    const ca = Math.cos(p.aim), sa = Math.sin(p.aim);
+    ctx.strokeStyle = '#9fd8ff'; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 3; i++) { const d = r + 6 + i * 7 + (t * 30 % 7); ctx.globalAlpha = 0.6; circle(x + ca * d, y + sa * d, 5); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+  }
+  if (u.gatling && p.spin > 0.05) {                    // spun-up rotor glows
+    ctx.globalAlpha = 0.3 + 0.5 * p.spin; ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 3; circle(x, y, r + 4); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  for (const P of PATHS) {                            // ascension: a slow double ring in the path's colour
+    if (!P.asc.some(a => u[a.id])) continue;
+    ctx.strokeStyle = P.color; ctx.lineWidth = 1.5; ctx.setLineDash([2, 6]); ctx.lineDashOffset = -t * 20;
+    ctx.globalAlpha = 0.8; circle(x, y, r + 34); ctx.stroke(); circle(x, y, r + 38); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
 }

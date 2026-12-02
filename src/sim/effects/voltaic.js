@@ -11,7 +11,7 @@ defineEffect({
   id: 'chainSpark', when: s => s.arcN > 0,
   onHit(e, dmg, src, proc) {
     const s = G.player.s;
-    if (proc && src !== 'ally' && rnd() < s.arcChance) chainArc(e, dmg * 0.5, s.arcN);
+    if (proc && src !== 'ally' && rnd() < s.arcChance) chainArc(e, dmg * (s.lattice ? 0.75 : 0.5), s.arcN);
   }
 });
 
@@ -41,10 +41,14 @@ defineEffect({
     if (p.stormT > 0) return;
     const c = enemiesNear(p.x, p.y, 560);
     if (!c.length) { p.stormT = 0.2; return; }
-    const e = c[randi(0, c.length - 1)];
-    addBolt(e.x + crand(-70, 70), e.y - 440, e.x, e.y, '#fff8b0', 0.28);
-    ring(e.x, e.y, 36, '#fff06a', 0.25);
-    playerHit(e, p.s.power * 2.4, 0, 0, 'arc');
+    const strikes = p.s.tempestEye ? 3 : 1;          // Tempest Eye: three strikes that chain
+    for (let k = 0; k < strikes && c.length; k++) {
+      const e = c.splice(randi(0, c.length - 1), 1)[0];
+      addBolt(e.x + crand(-70, 70), e.y - 440, e.x, e.y, '#fff8b0', 0.28);
+      ring(e.x, e.y, 36, '#fff06a', 0.25);
+      playerHit(e, p.s.power * 2.4, 0, 0, 'arc');
+      if (p.s.tempestEye) chainArc(e, p.s.power * 1.2, 2);
+    }
     sound('zap');
     p.stormT = 1.0;
   }

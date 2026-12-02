@@ -41,7 +41,12 @@ export const STATS = {
   enemyHp: { base: 1 }, ebSpeed: { base: 1 },
   // fusion switches
   ionLance: { base: false }, comet: { base: false }, cryoShell: { base: false }, stormHalo: { base: false },
-  plagueHive: { base: false }, goldenFleet: { base: false }, barbed: { base: false }
+  plagueHive: { base: false }, goldenFleet: { base: false }, barbed: { base: false },
+  // ascension switches
+  spinUp: { base: false }, wake: { base: false }, citadel: { base: false }, ashen: { base: false },
+  blinkStrike: { base: false }, jetstream: { base: false }, seraph: { base: false }, tempestEye: { base: false },
+  lattice: { base: false }, glacier: { base: false }, carpet: { base: false }, goldenAge: { base: false },
+  reclaimer: { base: false }
 };
 
 // Damage values derived from power: stat name -> its fraction-of-power stat.

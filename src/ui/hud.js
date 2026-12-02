@@ -7,6 +7,7 @@ import { view } from '../core/view.js';
 import { clamp } from '../core/math.js';
 import { odPath, OVERDRIVES } from '../sim/overdrive.js';
 import { FUSIONS } from '../data/fusions.js';
+import { MOD_BY_ID } from '../data/modifiers.js';
 
 let cache = {};
 let hudBottomDirty = true;
@@ -67,6 +68,8 @@ export function updateHud() {
   }
   // status pills: timed and conditional effects, and fusions owned
   const pills = [];
+  if (G.modId) pills.push(['#8fd6ff', MOD_BY_ID[G.modId].name.toUpperCase()]);
+  if (G.daily) pills.push(['#ffb347', 'DAILY ' + G.daily]);
   if (act) pills.push(['#ffe27a', OVERDRIVES[p.odKind].name]);
   if (p.phoenixReady) pills.push(['#ffb347', 'PHOENIX READY']);
   if (p.adrenOn) pills.push(['#ff8a8a', 'ADRENALINE']);

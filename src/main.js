@@ -8,6 +8,10 @@ import { updateHud, markHudLayout } from './ui/hud.js';
 import { initMenus, refreshOptions, chassisId, startGame, pauseGame, resumeGame, toMenu, openUpgrades, pickMutation,
   buyNodeUI, setChassis } from './ui/menus.js';
 import { initInput, initOptions, toggleAuto, setTouchUI } from './ui/input.js';
+import { openModPicker, pickSectorMod, startDaily } from './ui/menus.js';
+import { initMeta, meta, checkUnlocks } from './ui/meta.js';
+import { chooseSectorMod } from './sim/waves.js';
+import { utcDate, dailySeed, dailyChassis } from './meta/daily.js';
 import { initCanvas, onResize } from './render/canvas.js';
 import { render } from './render/index.js';
 import { attachAudio } from './fx/audio.js';
@@ -41,6 +45,7 @@ export function tick(dt) {
       let n = 0;
       // a step can open a menu (level-up, mutation, game over): stop stepping as soon as play ends
       while (acc >= STEP && n < MAX_STEPS && ui.state === 'play') { step(STEP); acc -= STEP; n++; }
+      if (G.waveState === 'modwait' && !G.dead && ui.state === 'play') openModPicker();
       if (n >= MAX_STEPS && acc > STEP) acc = STEP;  // drop a backlog rather than spiral
     }
     render(G, Math.min(1, acc / STEP), ui.state === 'play');
@@ -70,6 +75,7 @@ initOptions();
 attachAudio();
 attachJuice();
 initMenus(toggleAuto, setTouchUI);
+initMeta();
 initInput(canvas);
 newGame(chassisId);
 G.banner = null;
@@ -81,8 +87,19 @@ if (location.hash.indexOf('debug') >= 0) {
     input, opt, view, grid, PATHS, MUTS, CHASSIS, NODE, ENEMY, STEP, effectIds,
     step, tick, render: () => render(G, 1, ui.state === 'play'), newGame,
     gainXp, startWave, hurtPlayer, spawnEnemy, spawnShot, dropPickup, applyRecalc, buildInfo,
-    triggerOD, odPath, OVERDRIVES,
+    triggerOD, odPath, OVERDRIVES, chooseSectorMod, pickSectorMod, openModPicker, startDaily, utcDate, dailySeed, dailyChassis, meta, checkUnlocks,
     startGame, pauseGame, resumeGame, toMenu, openUpgrades, pickMutation, buyNode: buyNodeUI, setChassis, el
   };
+}
+// Install / offline support, only when served over http(s): on file:// there is nothing to register.
+if (/^https?:$/.test(location.protocol)) {
+  const head = document.head;
+  const link = (rel, href) => { const l = document.createElement('link'); l.rel = rel; l.href = href; head.appendChild(l); };
+  link('manifest', 'manifest.webmanifest');
+  link('apple-touch-icon', 'icons/apple-180.png');
+  link('icon', 'icons/icon-192.png');
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* offline support unavailable */ }); });
+  }
 }
 requestAnimationFrame(frame);

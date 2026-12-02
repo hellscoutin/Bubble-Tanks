@@ -7,7 +7,8 @@ import { heal } from './combat.js';
 import { active } from './hooks.js';
 import { setBanner, sound } from './fx.js';
 import { emit } from '../core/events.js';
-import { rnd, rand, randi } from '../core/rng.js';
+import { rnd, rand, randi, shuffle } from '../core/rng.js';
+import { MODIFIERS, MOD_BY_ID, modRecord } from '../data/modifiers.js';
 import { TAU } from '../core/math.js';
 import { view } from '../core/view.js';
 
@@ -41,6 +42,16 @@ export function directorUpdate(clearT) {
   G.dirK = Math.max(0.85, Math.min(1.15, G.dirK + (target - G.dirK) * 0.5));
 }
 
+// Three sector modifiers to choose from (seeded, so a daily run offers everyone the same ones).
+export function offerSectorMods() { return shuffle(MODIFIERS.slice()).slice(0, 3); }
+export function chooseSectorMod(id) {
+  if (G.waveState !== 'modwait' || !MOD_BY_ID[id]) return false;
+  G.mod = modRecord(id); G.modId = id; G.modSector = sectorOf(G.wave + 1); G.modOffer = null;
+  emit('modChosen', id);
+  startWave(G.wave + 1);
+  return true;
+}
+
 export function startWave(w) {
   G.wave = w;
   G.sector = sectorOf(w);
@@ -62,8 +73,8 @@ export function startWave(w) {
     let cost = ENEMY[pick.type].cost;
     if (cost > budget) { pick = pool[0]; cost = 1; }
     if (pick.type === 'swarmer') {
-      const n = Math.min(Math.floor(budget), randi(3, 5));
-      G.queue.push({ type: 'swarmer', n, form: pickForm(w) }); budget -= n; total += n;
+      const base = Math.min(Math.floor(budget), randi(3, 5)), n = Math.round(base * G.mod.swarm);
+      G.queue.push({ type: 'swarmer', n, form: pickForm(w) }); budget -= base; total += n;
     } else if (w >= 6 && budget >= cost * 3 && rnd() < 0.2) {
       // a squad of three arriving together from both sides or all around
       G.queue.push({ type: pick.type, n: 3, form: rnd() < 0.5 ? 'pincer' : 'encircle' }); budget -= cost * 3; total += 3;
@@ -106,7 +117,7 @@ function spawnFromQueue() {
   const p = G.player;
   const viewR = Math.hypot(view.W, view.H) / 2 / view.VS + 70;
   const angles = formationAngles(item, rand(0, TAU));
-  const eliteChance = G.wave >= 4 ? Math.min(0.22, 0.03 * (G.wave - 3)) : 0;
+  const eliteChance = (G.wave >= 4 ? Math.min(0.22, 0.03 * (G.wave - 3)) : 0) * G.mod.elite;
   for (let i = 0; i < item.n; i++) {
     const aa = angles[i], dd = viewR + rand(0, 60) + (item.boss ? 60 : 0);
     const elite = !item.boss && item.type !== 'swarmer' && rnd() < eliteChance;
@@ -118,9 +129,19 @@ export function updateWave(dt) {
   if (G.dead) return;
   if (G.waveState === 'inter') {
     G.interT -= dt;
-    if (G.interT <= 0) startWave(G.wave + 1);
+    if (G.interT <= 0) {
+      const next = G.wave + 1, sec = sectorOf(next);
+      // a new sector opens with a choice of modifiers; the waves wait until one is picked
+      if (G.modsOn && (next - 1) % 5 === 0 && G.modSector !== sec) {
+        G.waveState = 'modwait'; G.modOffer = offerSectorMods();
+        emit('modDue', G.modOffer);
+        return;
+      }
+      startWave(next);
+    }
     return;
   }
+  if (G.waveState === 'modwait') return;
   if (G.queue.length) {
     G.spawnT -= dt;
     const cap = Math.min(90, 26 + G.wave * 3);

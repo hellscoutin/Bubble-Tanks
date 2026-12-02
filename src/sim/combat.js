@@ -79,7 +79,7 @@ export function dotEnemy(e, amt) {
 export function playerHit(e, dmg, kx, ky, src) {
   if (e.dead) return;
   const p = G.player, s = p.s;
-  dmg *= p.dynD;
+  dmg *= p.dynD * G.mod.dealt;
   const mods = active.onHitMod;
   for (let i = 0; i < mods.length; i++) dmg = mods[i].onHitMod(e, dmg, src);
   if (src === 'dot') { dotEnemy(e, dmg); return; }
@@ -97,7 +97,7 @@ export function killEnemy(e) {
   e.dead = true;
   const p = G.player, s = p.s;
   G.kills++;
-  G.score += Math.round(e.xp * 10);
+  G.score += Math.round(e.xp * 10 * G.mod.score);
   emit('enemyKilled', e);
   const xp = e.xp * (e.elite ? 1 + 0.5 * p.up.bounty : 1);
   const orbs = clamp(Math.ceil(xp / 3), 1, 6);
@@ -105,7 +105,7 @@ export function killEnemy(e) {
     const a = rand(0, TAU);
     dropPickup('xp', e.x, e.y, xp / orbs, Math.cos(a) * rand(30, 120), Math.sin(a) * rand(30, 120));
   }
-  if (e.type !== 'mite' && rnd() < (e.elite ? 0.4 : 0.05 + 0.04 * s.lucky)) dropPickup('heal', e.x, e.y, 14, rand(-40, 40), rand(-40, 40));
+  if (e.type !== 'mite' && ((e.elite && G.mod.eliteHeal) || rnd() < (e.elite ? 0.4 : 0.05 + 0.04 * s.lucky))) dropPickup('heal', e.x, e.y, 14, rand(-40, 40), rand(-40, 40));
   if (s.lucky && (e.guardian || rnd() < s.lucky * 0.01 * (e.elite ? 5 : 1))) dropPickup('prism', e.x, e.y, 0, rand(-60, 60), rand(-60, 60));
   chargeOD(e);
   const ks = active.onKill;
@@ -176,7 +176,7 @@ export function chainArc(from, dmg, n) {
 export function hurtPlayer(dmg, sx, sy) {
   const p = G.player, s = p.s;
   if (G.dead || p.invuln > 0 || p.mercy > 0) return false;
-  dmg *= s.dmgTaken * guardK(p);
+  dmg *= s.dmgTaken * guardK(p) * G.mod.taken;
   p.shieldDelay = 3.2;
   p.mercy = MERCY; // brief grace so a pack touching at once lands one hit, not fifteen
   const taken = dmg;
@@ -198,7 +198,7 @@ export function hurtPlayer(dmg, sx, sy) {
 export function gainXp(v, raw) {
   const p = G.player;
   let leveled = false;
-  p.xp += raw ? v : v * p.s.xpMult * (odActive(p, 'salv') ? 2 : 1);
+  p.xp += raw ? v : v * p.s.xpMult * G.mod.xp * (odActive(p, 'salv') ? 2 : 1);
   while (p.xp >= p.xpNext) {
     p.xp -= p.xpNext; p.level++; p.points++;
     p.xpNext = 8 + p.level * 5;
