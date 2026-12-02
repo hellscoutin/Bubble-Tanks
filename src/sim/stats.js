@@ -3,7 +3,7 @@
 // min / rounding. Fractions of power become damage values last.
 import { STATS, POWER_SCALED } from '../data/stats.js';
 import { NODE } from '../data/paths.js';
-import { MUTS } from '../data/mutations.js';
+import { ALL_MUTS as MUTS } from '../data/mutations.js';
 import { BARREL_F } from '../data/constants.js';
 
 const NAMES = Object.keys(STATS);

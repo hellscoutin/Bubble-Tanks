@@ -30,6 +30,12 @@
   </div>
 </div>
 
+<div id="quick" class="hidden" aria-live="polite">
+  <div id="quickHead"><b>LEVEL UP</b><span id="quickPts"></span><span class="qsp"></span>
+    <button class="qbtn" id="btnQuickTree">FULL TREE <kbd>E</kbd></button><button class="qbtn x" id="btnQuickClose" aria-label="Close">&times;</button></div>
+  <div id="quickCards"></div>
+</div>
+
 <div id="touchBtns" class="hidden">
   <button class="tbtn small" id="btnAuto">AUTO</button>
   <button class="tbtn" id="btnDash">DASH</button>
@@ -43,7 +49,7 @@
     <div id="chassisGrid"></div>
     <button class="btn" id="btnPlay" style="margin-top:12px">DIVE IN</button>
     <div class="keys">
-      <div id="keysDesk"><b>DESKTOP</b><kbd>WASD</kbd> move · mouse aim · click fire · <kbd>Space</kbd> dash<br><kbd>E</kbd> upgrades · <kbd>1</kbd>–<kbd>8</kbd> path tabs · <kbd>F</kbd> auto-fire · <kbd>P</kbd> pause · <kbd>M</kbd> mute</div>
+      <div id="keysDesk"><b>DESKTOP</b><kbd>WASD</kbd> move · mouse aim · click fire · <kbd>Space</kbd> dash<br><kbd>E</kbd> upgrade tree · <kbd>1</kbd>–<kbd>3</kbd> quick picks · <kbd>F</kbd> auto-fire · <kbd>P</kbd> pause · <kbd>M</kbd> mute</div>
       <div><b>TOUCH</b>Left thumb: move stick · Right thumb: aim &amp; fire<br>AUTO aims and fires for you · DASH, or a quick tap on the right side, to dodge</div>
     </div>
     <div class="sub" id="bestLine" style="margin:4px 0 0"></div>
@@ -57,7 +63,7 @@
       <button class="opt" id="optSound">Sound</button>
       <button class="opt" id="optTouch">Touch controls</button>
       <button class="opt" id="optAuto">Auto-fire</button>
-      <button class="opt" id="optAutoUp">Open upgrades on level-up</button>
+      <button class="opt" id="optAutoUp">Level-up picks</button>
       <button class="opt" id="optVibrate">Vibration</button>
     </div>
     <button class="btn" id="btnResume">RESUME</button>
@@ -87,6 +93,7 @@
     <h2 style="color:#ffe27a">MUTATION</h2>
     <div class="sub" style="margin-bottom:0">Choose one. Mutations last for the rest of this run. Keys <kbd>1</kbd>–<kbd>3</kbd>.</div>
     <div id="mutGrid"></div>
+    <button class="btn alt" id="btnMutReroll">REROLL · 1 POINT <kbd>R</kbd></button>
     <button class="btn alt" id="btnMutSkip">SKIP · +1 UPGRADE POINT</button>
   </div>
 </div>

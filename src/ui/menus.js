@@ -4,10 +4,13 @@ import { el, $, ui } from './dom.js';
 import { resetHud, updateHud } from './hud.js';
 import { G } from '../sim/state.js';
 import { newGame } from '../sim/game.js';
-import { nodeState, pathPoints, buildInfo, buyNode, offerMutations, takeMutation, mutCount } from '../sim/progression.js';
+import { nodeState, pathPoints, buildInfo, buyNode, offerMutations, rerollMutations, takeMutation, mutCount } from '../sim/progression.js';
+import { previewNode, quickPicks } from '../sim/preview.js';
+import { fusionsFor } from '../data/fusions.js';
+import { view } from '../core/view.js';
 import { addText, ring, sound } from '../sim/fx.js';
 import { PATHS, NODE } from '../data/paths.js';
-import { MUTS, MUT_BY_ID } from '../data/mutations.js';
+import { ALL_MUTS, MUT_BY_ID } from '../data/mutations.js';
 import { CHASSIS, chassisById } from '../data/chassis.js';
 import { CAP_REQ } from '../data/constants.js';
 import { on } from '../core/events.js';
@@ -38,7 +41,7 @@ export function refreshOptions() {
   el.optSound.textContent = 'Sound: ' + (muted ? 'OFF' : 'ON'); el.optSound.classList.toggle('on', !muted);
   el.optTouch.textContent = 'Touch controls: ' + (opt.touchUI ? 'ON' : 'OFF'); el.optTouch.classList.toggle('on', opt.touchUI);
   el.optAuto.textContent = 'Auto-fire: ' + (opt.auto ? 'ON' : 'OFF'); el.optAuto.classList.toggle('on', opt.auto);
-  el.optAutoUp.textContent = 'Upgrades on level-up: ' + (opt.autoUp ? 'ON' : 'OFF'); el.optAutoUp.classList.toggle('on', opt.autoUp);
+  el.optAutoUp.textContent = 'Level-up picks: ' + LEVELUP_LABEL[opt.levelUp]; el.optAutoUp.classList.toggle('on', opt.levelUp !== 'off');
   el.optVibrate.textContent = 'Vibration: ' + (opt.vibrate ? 'ON' : 'OFF'); el.optVibrate.classList.toggle('on', opt.vibrate);
   el.sndWave.style.display = muted ? 'none' : '';
   el.btnMute.style.opacity = muted ? '0.55' : '1';
@@ -46,7 +49,10 @@ export function refreshOptions() {
   el.touchBtns.classList.toggle('hidden', !(opt.touchUI && ui.state === 'play'));
   document.body.classList.toggle('touch', opt.touchUI);
   ui.renderDirty = true;
+  syncQuick();
 }
+const LEVELUP_LABEL = { quick: 'QUICK CARDS', full: 'FULL TREE', off: 'OFF' };
+const LEVELUP_NEXT = { quick: 'full', full: 'off', off: 'quick' };
 export function toggleMute() { setMuted(!isMuted()); refreshOptions(); }
 
 /* ---------- run flow ---------- */
@@ -118,8 +124,20 @@ function nodeHtml(p, N, cap, P) {
   let pips = '';
   if (!cap) { for (let k = 0; k < N.max; k++) pips += '<i' + (k < t ? ' class="f"' : '') + '></i>'; pips = '<div class="pips">' + pips + '</div>'; }
   const req = st === 'lock' ? '<div class="req">Needs ' + N.req + ' points in ' + P.name + '</div>' : '';
-  return '<button class="' + cls + '" data-node="' + N.id + '"><div class="nm"><span>' + N.name + '</span><span class="tier">' + tier + '</span></div>' +
-         '<div class="ds">' + N.desc + '</div>' + req + pips + '</button>';
+  const pts = pathPoints(p, P);
+  const gate = N.req > 0 && !cap ? '<span class="gch' + (pts >= N.req ? ' met' : '') + '">' + N.req + ' PTS</span>' : '';
+  let extra = '';
+  if (st !== 'max' && st !== 'excl') {
+    const d = previewNode(p, N.id, 3);
+    if (d.length) extra += '<div class="dl">' + d.map(x => x.text).join(' · ') + '</div>';
+  }
+  for (const { fusion, partner } of fusionsFor(N.id)) {
+    const owned = p.mut[fusion.id], have = p.up[partner] >= fusion.needs[partner];
+    extra += '<div class="pw' + (owned || have ? ' on' : '') + '">' + (owned ? '✦ Fused: ' + fusion.name
+      : 'Pairs with ' + NODE[partner].def.name + (fusion.needs[partner] > 1 ? ' ' + fusion.needs[partner] : '') + ' → ' + fusion.name + (have ? ' ✓' : '')) + '</div>';
+  }
+  return '<button class="' + cls + '" data-node="' + N.id + '"><div class="nm"><span>' + N.name + gate + '</span><span class="tier">' + tier + '</span></div>' +
+         '<div class="ds">' + N.desc + '</div>' + extra + req + pips + '</button>';
 }
 function statRow(k, v) { return '<div class="statRow"><span>' + k + '</span><b>' + v + '</b></div>'; }
 
@@ -137,9 +155,19 @@ export function renderUpgrades() {
   el.upTabs.innerHTML = html;
 
   const P = PATHS[upTab], pts = pathPoints(p, P);
-  html = '<div class="pathHead">' + P.name + ' · ' + P.title + ' LINE<span>' + P.flavor + '</span></div><div class="grid2">';
-  for (const n of P.nodes) html += nodeHtml(p, n, false, P);
-  html += '</div><div class="capHead"><span>EVOLUTION · CHOOSE ONE</span><span>' + Math.min(pts, CAP_REQ) + ' / ' + CAP_REQ + '</span></div><div class="grid2">';
+  html = '<div class="pathHead">' + P.name + ' · ' + P.title + ' LINE<span>' + P.flavor + '</span></div>';
+  // gate track: points invested against the 2 / 3 / 6 point gates
+  html += '<div class="gateBar"><i style="width:' + (Math.min(pts, CAP_REQ) / CAP_REQ * 100).toFixed(1) + '%"></i>';
+  for (const [g, lbl] of [[2, 'TIER 2'], [3, 'TIER 3'], [CAP_REQ, 'EVOLVE']]) {
+    const left = (g / CAP_REQ * 100).toFixed(1) + '%';
+    html += '<span class="gm' + (pts >= g ? ' on' : '') + '" style="left:' + left + '">' + g + '</span><span class="gl" style="left:' + left + '">' + lbl + '</span>';
+  }
+  html += '</div><div class="grid2">';
+  const open = P.nodes.filter(n => n.req === 0), gated = P.nodes.filter(n => n.req > 0);
+  for (const n of open) html += nodeHtml(p, n, false, P);
+  html += '</div><div class="gate' + (pts >= 2 ? ' met' : '') + '"><span>' + gated.map(n => n.req).join(' / ') + ' POINTS</span></div><div class="grid2">';
+  for (const n of gated) html += nodeHtml(p, n, false, P);
+  html += '</div><div class="gate' + (pts >= CAP_REQ ? ' met' : '') + '"><span>' + CAP_REQ + ' POINTS · EVOLUTION · CHOOSE ONE · ' + Math.min(pts, CAP_REQ) + ' / ' + CAP_REQ + '</span></div><div class="grid2">';
   for (const c of P.caps) html += nodeHtml(p, c, true, P);
   html += '</div>';
   el.upNodes.innerHTML = html;
@@ -157,7 +185,7 @@ export function renderUpgrades() {
     statRow('XP bonus', '+' + Math.round((s.xpMult - 1) * 100) + '%');
   html += '<h4 class="gap">MUTATIONS</h4>';
   let any = false;
-  for (const m of MUTS) if (p.mut[m.id]) { any = true; html += '<span class="mchip" title="' + m.desc + '">' + m.name + '</span>'; }
+  for (const m of ALL_MUTS) if (p.mut[m.id]) { any = true; html += '<span class="mchip' + (m.fusion ? ' fusion' : '') + '" title="' + m.desc + '">' + (m.fusion ? '✦ ' : '') + m.name + '</span>'; }
   if (!any) html += '<div>None yet. Pop guardians and reach every 5th level to mutate.</div>';
   el.upSide.innerHTML = html;
   el.upPts.textContent = p.points + (p.points === 1 ? ' POINT' : ' POINTS') + ' AVAILABLE';
@@ -177,6 +205,7 @@ export function openUpgrades() {
   if (ui.state !== 'play' && ui.state !== 'paused') return;
   if (G.dead) return;
   resetInput();
+  ui.quick = false;           // the full tree replaces the quick-pick tray
   G.upWanted = false;
   G.menuT = G.pendingMut > 0 ? 0.25 : 0;
   upOpenedAt = performance.now();
@@ -199,14 +228,30 @@ export function openMutation() {
   const p = G.player;
   mutOffer = offerMutations(p);
   if (!mutOffer.length) { G.pendingMut = 0; p.points++; return; }
-  let html = '';
-  for (let i = 0; i < mutOffer.length; i++) {
-    html += '<button class="mut" data-mut="' + mutOffer[i].id + '"><div class="mn">' + mutOffer[i].name + '</div><div class="md">' + mutOffer[i].desc + '</div><div class="mk">PRESS ' + (i + 1) + '</div></button>';
-  }
-  el.mutGrid.innerHTML = html;
+  renderMutOffer();
   resetInput();
   upOpenedAt = performance.now();
   showOnly('mut'); setState('mutate');
+  sound('mut');
+}
+function renderMutOffer() {
+  const p = G.player;
+  let html = '';
+  for (let i = 0; i < mutOffer.length; i++) {
+    const m = mutOffer[i];
+    const head = m.fusion ? '<div class="mf">FUSION · ' + Object.keys(m.needs).map(k => NODE[k].def.name).join(' + ') + '</div>' : '';
+    html += '<button class="mut' + (m.fusion ? ' fusion' : '') + '" data-mut="' + m.id + '">' + head + '<div class="mn">' + m.name + '</div><div class="md">' + m.desc + '</div><div class="mk">PRESS ' + (i + 1) + '</div></button>';
+  }
+  el.mutGrid.innerHTML = html;
+  el.btnMutReroll.disabled = p.points < 1;
+  el.btnMutReroll.textContent = 'REROLL · 1 POINT' + (p.points < 1 ? ' (NONE)' : ' (' + p.points + ' LEFT)');
+}
+export function rerollMutation() {
+  if (ui.state !== 'mutate') return;
+  const next = rerollMutations(G.player, mutOffer);
+  if (!next) { sound('deny'); return; }
+  mutOffer = next;
+  renderMutOffer();
   sound('mut');
 }
 export function pickMutation(id, immediate) {
@@ -228,8 +273,50 @@ export function pickMutation(id, immediate) {
 // The simulation asks for a menu when its short delay after a level-up or guardian kill runs out.
 function onMenuDue() {
   if (G.pendingMut > 0) openMutation();
-  else if (G.upWanted && opt.autoUp && G.player.points > 0) openUpgrades();
+  else if (G.upWanted && G.player.points > 0) {
+    if (opt.levelUp === 'full') openUpgrades();
+    else if (opt.levelUp === 'quick') showQuick();
+  }
   G.upWanted = false;
+}
+
+/* ---------- quick-pick tray: three one-tap upgrades without leaving the fight ---------- */
+let quickIds = [];
+export function quickOpen() { return ui.quick && !el.quick.classList.contains('hidden'); }
+export function showQuick() { ui.quick = true; renderQuick(); }
+export function hideQuick() { ui.quick = false; syncQuick(); }
+export function syncQuick() {
+  const show = ui.quick && ui.state === 'play' && G && !G.dead && G.player.points > 0 && quickIds.length > 0;
+  el.quick.classList.toggle('hidden', !show);
+  if (show) el.quick.style.top = Math.round(view.hudBottom + 8) + 'px';
+  view.trayBottom = show ? el.quick.getBoundingClientRect().bottom : 0;   // the banner moves below it
+}
+export function renderQuick() {
+  if (!G) return;
+  const p = G.player;
+  quickIds = p.points > 0 ? quickPicks(p, 3) : [];
+  if (!quickIds.length) { ui.quick = false; syncQuick(); return; }
+  let html = '';
+  quickIds.forEach((id, i) => {
+    const N = NODE[id], P = N.path, t = p.up[id];
+    const tier = N.cap ? 'EVOLVE' : (t + 1) + '/' + N.def.max;
+    const d = previewNode(p, id, 2).map(x => x.text).join(' · ');
+    html += '<button class="qc" data-q="' + i + '" style="color:' + P.color + '"><div class="qn"><span>' + N.def.name + '</span><i>' + tier + '</i></div>' +
+            '<div class="qp">' + (i + 1) + ' · ' + P.name + '</div><div class="qd">' + (d || N.def.desc) + '</div></button>';
+  });
+  el.quickCards.innerHTML = html;
+  el.quickPts.textContent = p.points + (p.points === 1 ? ' POINT' : ' POINTS');
+  syncQuick();
+}
+export function quickBuy(i) {
+  if (!quickOpen() || i >= quickIds.length) return;
+  const p = G.player, id = quickIds[i];
+  if (!buyNode(p, id)) { sound('deny'); return; }
+  G.build = buildInfo(p);
+  sound(NODE[id].cap ? 'mut' : 'buy');
+  ring(p.x, p.y, p.r + 26, NODE[id].path.color, 0.35);
+  renderQuick();
+  updateHud();
 }
 
 /* ---------- wiring ---------- */
@@ -252,7 +339,15 @@ export function initMenus(toggleAuto, setTouchUI) {
   bind('optSound', toggleMute);
   bind('optTouch', () => setTouchUI(!opt.touchUI, true));
   bind('optAuto', toggleAuto);
-  bind('optAutoUp', () => { opt.autoUp = !opt.autoUp; store('ff_autoup', opt.autoUp ? '1' : '0'); refreshOptions(); });
+  bind('optAutoUp', () => { opt.levelUp = LEVELUP_NEXT[opt.levelUp]; store('ff_levelup', opt.levelUp); refreshOptions(); });
+  bind('btnMutReroll', rerollMutation);
+  bind('btnQuickTree', () => { hideQuick(); openUpgrades(); });
+  bind('btnQuickClose', hideQuick);
+  el.quickCards.addEventListener('click', (e) => {
+    const b = e.target.closest ? e.target.closest('[data-q]') : null;
+    if (b) { initAudio(); quickBuy(parseInt(b.getAttribute('data-q'), 10)); }
+  });
+  el.quick.addEventListener('pointerdown', (e) => e.stopPropagation());
   bind('optVibrate', () => { opt.vibrate = !opt.vibrate; store('ff_vibrate', opt.vibrate ? '1' : '0'); refreshOptions(); });
   el.ovUp.addEventListener('click', (e) => {
     if (!e.target.closest) return;

@@ -3,7 +3,7 @@
 // positions so motion stays smooth on 60, 90, 144 Hz screens alike.
 import { gfx } from './gfx.js';
 import { drawBackground } from './background.js';
-import { setCull, drawArena, drawHazards, drawPickups, drawParts, drawTelegraphs, drawEnemies, drawAllies, drawBullets, drawTexts } from './world.js';
+import { setCull, drawArena, drawHazards, drawPickups, drawParts, drawTelegraphs, drawEnemies, drawAllies, drawBullets, drawTexts, drawEHazards } from './world.js';
 import { drawPlayer } from './player.js';
 import { drawOverlay } from './overlay.js';
 import { view, cam } from '../core/view.js';
@@ -40,6 +40,7 @@ export function render(G, alpha, playing) {
     setCull(0);
     drawArena(G);
     drawHazards(G);
+    drawEHazards(G);
     drawPickups(G);
     drawParts(G);
     drawTelegraphs(G);

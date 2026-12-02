@@ -8,15 +8,16 @@
 //   onHitMod(e, dmg, src)    before a hit lands; returns the new damage
 //   onHit(e, dmg, src, proc) after a hit lands (proc: main gun, seeker or drone shot)
 //   onKill(e)                an enemy popped
-//   onHurt(p, dmg)           the player took a hit (after shields)
+//   onHurt(p, dmg, absorbed) the player took a hit (dmg after shields; absorbed = shield lost)
 //   onLethal(p)              the player would die; return true to prevent it
 //   onDash(p)                a dash started
 //   onDashMove(p, dt)        every step of a dash
 //   onWaveClear(info)        a wave was cleared; info.sub collects banner text
 //   onPickup(kind, k)        the player collected a pickup
 //   onEnemyShot(b)           an enemy shot reached the player; return true if it was dealt with
+//   onBlast(kind, x, y, r)   a player blast went off (kind: shell, mine)
 export const HOOKS = ['onTick', 'onModify', 'onFire', 'onHitMod', 'onHit', 'onKill', 'onHurt', 'onLethal',
-  'onDash', 'onDashMove', 'onWaveClear', 'onPickup', 'onEnemyShot'];
+  'onDash', 'onDashMove', 'onWaveClear', 'onPickup', 'onEnemyShot', 'onBlast'];
 
 const EFFECTS = [];
 export const active = {};

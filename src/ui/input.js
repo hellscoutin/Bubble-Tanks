@@ -1,7 +1,7 @@
 // Keyboard, mouse and touch wiring, plus the input options (touch controls, auto-fire) and their detection.
 import { el, ui } from './dom.js';
 import { startGame, pauseGame, resumeGame, openUpgrades, pickMutation, mutOffer, refreshOptions, toggleMute,
-  setChassis, setUpTab, getUpTab } from './menus.js';
+  setChassis, setUpTab, getUpTab, quickOpen, quickBuy, hideQuick, rerollMutation } from './menus.js';
 import { input, opt, resetInput, TAP_MS, TAP_PX, STICK_R } from '../core/input.js';
 import { store, load } from '../core/storage.js';
 import { view } from '../core/view.js';
@@ -19,7 +19,8 @@ export function initOptions() {
   savedTouch = load('ff_touch'); savedAuto = load('ff_auto');
   opt.touchUI = savedTouch !== null ? savedTouch === '1' : coarse;
   opt.auto = savedAuto !== null ? savedAuto === '1' : coarse;
-  opt.autoUp = load('ff_autoup') !== '0';
+  const lv = load('ff_levelup');
+  opt.levelUp = lv === 'quick' || lv === 'full' || lv === 'off' ? lv : (load('ff_autoup') === '0' ? 'off' : 'quick');
   opt.vibrate = load('ff_vibrate') !== '0';
   input.last = opt.touchUI ? 'touch' : 'mouse';
 }
@@ -51,8 +52,9 @@ function onKey(e, down) {
     input.last = 'mouse';
     if (c === 'Space' || c === 'ShiftLeft' || c === 'ShiftRight') input.dashQueued = true;
     else if (c === 'KeyP' || c === 'Escape') pauseGame();
-    else if (c === 'KeyE' || c === 'KeyU' || c === 'Tab') openUpgrades();
+    else if (c === 'KeyE' || c === 'KeyU' || c === 'Tab') { hideQuick(); openUpgrades(); }
     else if (c === 'KeyF') toggleAuto();
+    else if (digit >= 1 && digit <= 3 && quickOpen()) quickBuy(digit - 1);
   } else if (st === 'paused') {
     if (c === 'KeyP' || c === 'Escape') resumeGame();
     else if (c === 'KeyE' || c === 'KeyU' || c === 'Tab') openUpgrades();
@@ -63,6 +65,7 @@ function onKey(e, down) {
     else if (c === 'ArrowLeft') setUpTab(getUpTab() - 1);
   } else if (st === 'mutate') {
     if (digit >= 1 && digit <= mutOffer.length) pickMutation(mutOffer[digit - 1].id, true);
+    else if (c === 'KeyR') rerollMutation();
   }
 }
 

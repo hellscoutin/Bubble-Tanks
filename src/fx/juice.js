@@ -13,23 +13,19 @@ function vibrate(ms) {
 }
 
 export function attachJuice() {
-  on('enemyHit', (e, dmg, crit) => {
+  on('enemyHit', (e, dmg, crit, shielded) => {
     const n = String(Math.max(1, Math.round(dmg)));
-    if (crit && (e.elite || e.type === 'boss')) hitStop(0.04, 0.35);
-    if (crit) addText(e.x, e.y - e.r - 6, n + '!', '#ffe27a', 17);
+    if (crit && (e.elite || e.boss)) hitStop(0.04, 0.35);
+    if (shielded) addText(e.x, e.y - e.r - 4, n, '#9fe8ff', crit ? 15 : 12);
+    else if (crit) addText(e.x, e.y - e.r - 6, n + '!', '#ffe27a', 17);
     else addText(e.x, e.y - e.r - 4, n, dmg >= 25 ? '#fff3c4' : '#ffffff', dmg >= 25 ? 15 : 12);
   });
 
   on('enemyKilled', (e) => {
     burst(e.x, e.y, e.fill, Math.min(26, 6 + Math.floor(e.r * 0.6)), 150 + e.r * 3, 2.5 + e.r * 0.09);
     ring(e.x, e.y, e.r * 1.9, e.line, 0.3);
-    if (e.type === 'boss') {
-      shake(18); sound('bigboom'); G.flash = 0.5;
-      for (let i = 0; i < 5; i++) ring(e.x + crand(-50, 50), e.y + crand(-50, 50), crand(80, 190), '#ffffff', 0.5 + i * 0.08);
-      burst(e.x, e.y, '#ffffff', 40, 420, 5);
-      hitStop(0.15, 0.5); G.slowT = 0.6;
-      vibrate([60, 40, 120]);
-    } else {
+    if (e.boss) { sound('boom'); shake(10); }
+    else {
       if (e.r > 30) { sound('boom'); shake(6); } else sound('pop', e.r);
       if (e.elite) hitStop(0.07, 0.35);
     }
@@ -68,6 +64,28 @@ export function attachJuice() {
     ring(p.x, p.y, 90, '#ffe27a', 0.5);
     addText(p.x, p.y - p.r - 22, 'LEVEL UP', '#ffe27a', 17);
   });
+
+  // the last member of a boss group popped
+  on('guardianDown', (e) => {
+    shake(18); sound('bigboom'); G.flash = 0.5;
+    for (let i = 0; i < 5; i++) ring(e.x + crand(-50, 50), e.y + crand(-50, 50), crand(80, 190), '#ffffff', 0.5 + i * 0.08);
+    burst(e.x, e.y, '#ffffff', 40, 420, 5);
+    hitStop(0.15, 0.5); G.slowT = 0.6;
+    vibrate([60, 40, 120]);
+  });
+  on('miniBossDown', (e) => {
+    shake(12); sound('bigboom'); G.flash = 0.3;
+    for (let i = 0; i < 3; i++) ring(e.x, e.y, 70 + i * 50, '#ffe27a', 0.45 + i * 0.08);
+    burst(e.x, e.y, '#ffe9a8', 26, 340, 4);
+    hitStop(0.1, 0.5); G.slowT = 0.3;
+    vibrate([40, 30, 80]);
+  });
+  on('bossPhase', () => {
+    shake(8); sound('warn'); G.flash = Math.max(G.flash, 0.25);
+    for (const b of G.bosses) if (!b.dead) ring(b.x, b.y, b.r * 2.4, '#ffffff', 0.5);
+    vibrate(60);
+  });
+  on('enemyShieldBreak', (e) => { ring(e.x, e.y, e.r + 12, '#9fe8ff', 0.3); sound('freeze'); });
 
   on('dash', (p) => { ring(p.x, p.y, p.r + 22, '#bfeaff', 0.25); sound('dash'); });
   on('waveCleared', () => sound('wave'));

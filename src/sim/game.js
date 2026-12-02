@@ -4,7 +4,12 @@ import './enemies/shooter.js';
 import './enemies/splitter.js';
 import './enemies/dasher.js';
 import './enemies/bruiser.js';
-import './enemies/boss.js';
+import './enemies/puffer.js';
+import './enemies/lancer.js';
+import './enemies/warden.js';
+import './enemies/minibosses.js';
+import './enemies/guardian.js';
+import './enemies/sector-bosses.js';
 import './effects/index.js';
 import { G, setGame, resetIds, rebuildGrid, resetBufs, shotPool, ebPool, partPool, textPool } from './state.js';
 import { newPlayer, buildInfo } from './progression.js';
@@ -16,6 +21,8 @@ import { updateHazards } from './hazards.js';
 import { updateBullets, updateEBullets } from './projectiles.js';
 import { updatePickups } from './pickups.js';
 import { updateParts, setBanner } from './fx.js';
+import { updateEHazards } from './ehazards.js';
+import { updateBossPhase } from './bosses.js';
 import { compact } from '../core/pool.js';
 import { seedRng, newSeed } from '../core/rng.js';
 import { emit } from '../core/events.js';
@@ -37,7 +44,8 @@ export function newGame(chassisId, seed) {
   setGame({
     seed: s, time: 0, wave: 0, sector: 1, waveState: 'inter', interT: 1.2, queue: [], spawnT: 0, waveTotal: 1, waveStart: 0,
     enemies: [], bullets: [], ebullets: [], pickups: [], parts: [], texts: [], allies: [], hazards: [], lure: null,
-    score: 0, kills: 0, shake: 0, shx: 0, shy: 0, flash: 0, banner: null, boss: null,
+    ehazards: [], shards: [], bosses: [], bossTitle: '', bossMax: 0, bossPhase: 0, bossGuardian: false,
+    score: 0, kills: 0, shake: 0, shx: 0, shy: 0, flash: 0, banner: null,
     hitStop: 0, hitStopCd: 0, hitStopLast: 0, slowT: 0,
     dead: false, deadT: 0, overSent: false, player: null, build: null,
     pendingMut: ch.mut ? 1 : 0, menuT: ch.mut ? 0.9 : 0, upWanted: false
@@ -70,6 +78,8 @@ export function step(dt) {
   updateWave(dt);
   updateAllies(dt);
   updateEnemies(dt);   // rebuilds the grid after moving, for everything below
+  updateBossPhase();
+  updateEHazards(dt);
   updateHazards(dt);
   updateBullets(dt);
   updateEBullets(dt);
@@ -82,9 +92,10 @@ export function step(dt) {
   compact(G.pickups, notDead);
   compact(G.allies, notDead);
   compact(G.hazards, notDead);
+  compact(G.ehazards, notDead);
+  compact(G.bosses, notDead);
   compact(G.parts, alive, partPool);
   compact(G.texts, alive, textPool);
-  if (G.boss && G.boss.dead) G.boss = null;
   if (G.lure && G.lure.dead) G.lure = null;
 
   // camera: follow the player, leaning a little toward the mouse

@@ -1,7 +1,15 @@
 # Fizz Frontier
 
 A bubble-arena twin-stick shooter: pop hostiles, collect their energy and evolve your craft along eight upgrade
-paths, with evolutions, mutations and eight chassis. Plays with mouse and keyboard or touch.
+paths, with evolutions, mutations, fusions and eight chassis. Plays with mouse and keyboard or touch.
+
+- **Enemies:** swarmers, shooters, splitters, dashers, bruisers, puffers, lancers and wardens. Elites roll affixes
+  (Shielded, Volatile, Swift, Splitting, Regenerating, Orbiting Shards), shown as coloured pips.
+- **Bosses:** a mini-boss on the third wave of each sector (Brood Mother, Twin Lancers, Bruiser King) and a
+  guardian every fifth wave, rotating Guardian, Hydra, Lighthouse and Maelstrom, each with phases at 66% and 33%.
+- **Builds:** level-ups offer three quick-pick cards without pausing (or the full tree, in the pause menu); every
+  node shows its before → after stats. Owning both halves of a pair unlocks a fusion evolution in the mutation
+  offer (8 in all); a point rerolls an offer.
 
 **Play:** open `index.html` in a browser. It is one self-contained file (no external scripts, styles or
 assets), so it works straight from disk or from any static host such as GitHub Pages.
@@ -33,7 +41,7 @@ src/
   render/        canvas drawing (background cache, world layers, player, overlay, interpolation)
   fx/            event-bus listeners: Web Audio synth and feedback (particles, hit-stop, shake, vibration)
   ui/            DOM HUD, menus, input wiring, styles, HTML template
-test/            units, stats parity against the original recalc(), headless smoke test
+test/            units, stats parity against the original recalc(), content scenarios, headless smoke test
 build.mjs        esbuild bundle + inline into the HTML template
 ```
 
@@ -44,6 +52,10 @@ build.mjs        esbuild bundle + inline into the HTML template
 - **An upgrade node or mutation:** add it to `src/data/paths.js` or `mutations.js` with stat `mods`
   (`add`, `flat`, `more`, `mul`, `div`, `set`; see `src/data/stats.js`). If it needs behaviour, not just
   numbers, add an effect with `defineEffect({ id, when: s => ..., onKill(e) {...} })` in `src/sim/effects/`.
+- **A fusion:** add it to `src/data/fusions.js` with its `needs` and `mods`; behaviour goes in
+  `src/sim/effects/fusions.js`. It joins mutation offers once its prerequisites are owned.
+- **A boss:** define it with `boss: true` (and `guardian: true` for a sector boss) and a `title`; it joins the
+  shared boss bar. Add it to `SECTOR_BOSSES` or `MINI_BOSSES` in `src/sim/waves.js`.
 - **Feedback for an event:** subscribe in `src/fx/juice.js` (or audio) with `on('enemyKilled', ...)`.
 
 The simulation draws all its randomness from the seeded RNG in `src/core/rng.js`; cosmetic randomness

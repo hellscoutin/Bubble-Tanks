@@ -2,6 +2,12 @@
 import { G, grid, GRID_PAD, pushBuf, popBuf } from './state.js';
 import { explode, playerHit } from './combat.js';
 import { shake } from './fx.js';
+import { active } from './hooks.js';
+
+function blast(kind, h) {
+  const bl = active.onBlast;
+  for (let i = 0; i < bl.length; i++) bl[i].onBlast(kind, h.x, h.y, h.r);
+}
 
 export function updateHazards(dt) {
   const hs = G.hazards;
@@ -20,7 +26,7 @@ export function updateHazards(dt) {
           if (dx * dx + dy * dy < (30 + e.r) * (30 + e.r)) { h.dead = true; break; }
         }
         popBuf();
-        if (h.dead) explode(h.x, h.y, h.r, h.dmg, '#ff8a6b');
+        if (h.dead) { explode(h.x, h.y, h.r, h.dmg, '#ff8a6b'); blast('mine', h); }
       }
       if (h.life <= 0) h.dead = true;
     } else if (h.kind === 'pool' || h.kind === 'fire') {
@@ -38,7 +44,7 @@ export function updateHazards(dt) {
       }
       if (h.life <= 0) h.dead = true;
     } else if (h.kind === 'shell') {
-      if (h.life <= 0) { h.dead = true; explode(h.x, h.y, h.r, h.dmg, '#ff8a6b'); shake(3); }
+      if (h.life <= 0) { h.dead = true; explode(h.x, h.y, h.r, h.dmg, '#ff8a6b'); shake(3); blast('shell', h); }
     } else if (h.kind === 'lure') {
       if (h.life <= 0 || h.hp <= 0) { h.dead = true; if (G.lure === h) G.lure = null; explode(h.x, h.y, h.r, h.dmg, '#c79bff'); }
     }
