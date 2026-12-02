@@ -18,7 +18,7 @@ let beatT = 0;
 export function tickJuice(dt) {
   if (!G || G.dead) return;
   const p = G.player, f = p.hp / p.s.maxHp;
-  if (f >= 0.3) { beatT = 0; return; }
+  if (f >= 0.3 || !opt.heartbeat) { beatT = 0; return; }
   beatT -= dt;
   if (beatT <= 0) { sound('heart'); beatT = 0.45 + 0.9 * (f / 0.3); }
 }

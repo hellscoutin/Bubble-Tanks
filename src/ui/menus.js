@@ -11,7 +11,11 @@ import { view } from '../core/view.js';
 import { chooseSectorMod } from '../sim/waves.js';
 import { utcDate, dailySeed, dailyChassis, dailyKey } from '../meta/daily.js';
 import { UNLOCKS } from '../meta/unlocks.js';
-import { meta, chassisOpen, unlockAll, setUnlockAll, startRunMeta, checkUnlocks } from './meta.js';
+import { meta, chassisOpen, startRunMeta, checkUnlocks, resetProgress } from './meta.js';
+import { openSettings, initSettingsUI } from './settings.js';
+import { getSetting, setSetting } from '../core/settings.js';
+import { keys, remove } from '../core/storage.js';
+import { resolveInputModes } from './input.js';
 import { addText, ring, sound } from '../sim/fx.js';
 import { PATHS, NODE } from '../data/paths.js';
 import { ALL_MUTS, MUT_BY_ID } from '../data/mutations.js';
@@ -36,6 +40,7 @@ export function showOnly(ov) {
   el.ovMut.classList.toggle('show', ov === 'mut');
   el.ovOver.classList.toggle('show', ov === 'over');
   el.ovMod.classList.toggle('show', ov === 'mod');
+  el.ovSettings.classList.toggle('show', ov === 'settings');
 }
 export function setState(s) {
   ui.state = s;
@@ -43,19 +48,9 @@ export function setState(s) {
   el.hud.classList.toggle('hidden', s === 'menu');
   refreshOptions();
 }
+// Reflect the current options in the always-visible HUD controls (the Settings screen renders itself).
 export function refreshOptions() {
   const muted = isMuted();
-  el.optSound.textContent = 'Sound: ' + (muted ? 'OFF' : 'ON'); el.optSound.classList.toggle('on', !muted);
-  el.optTouch.textContent = 'Touch controls: ' + (opt.touchUI ? 'ON' : 'OFF'); el.optTouch.classList.toggle('on', opt.touchUI);
-  el.optAuto.textContent = 'Auto-fire: ' + (opt.auto ? 'ON' : 'OFF'); el.optAuto.classList.toggle('on', opt.auto);
-  el.optAutoUp.textContent = 'Level-up picks: ' + LEVELUP_LABEL[opt.levelUp]; el.optAutoUp.classList.toggle('on', opt.levelUp !== 'off');
-  el.optVibrate.textContent = 'Vibration (Android): ' + (opt.vibrate ? 'ON' : 'OFF'); el.optVibrate.classList.toggle('on', opt.vibrate);
-  el.optShake.textContent = 'Screen shake: ' + (opt.shakeK >= 1 ? 'FULL' : opt.shakeK > 0 ? 'LOW' : 'OFF'); el.optShake.classList.toggle('on', opt.shakeK > 0);
-  const fsOk = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
-  el.optFull.style.display = fsOk ? '' : 'none';
-  const fsOn = !!(document.fullscreenElement || document.webkitFullscreenElement);
-  el.optFull.textContent = 'Fullscreen + landscape: ' + (fsOn ? 'ON' : 'OFF'); el.optFull.classList.toggle('on', fsOn);
-  el.optUnlockAllP.textContent = 'Unlock all chassis (sandbox): ' + (unlockAll() ? 'ON' : 'OFF'); el.optUnlockAllP.classList.toggle('on', unlockAll());
   el.sndWave.style.display = muted ? 'none' : '';
   el.btnMute.style.opacity = muted ? '0.55' : '1';
   el.btnAuto.classList.toggle('on', opt.auto);
@@ -64,9 +59,7 @@ export function refreshOptions() {
   ui.renderDirty = true;
   syncQuick();
 }
-const LEVELUP_LABEL = { quick: 'QUICK CARDS', full: 'FULL TREE', off: 'OFF' };
-const LEVELUP_NEXT = { quick: 'full', full: 'off', off: 'quick' };
-export function toggleMute() { setMuted(!isMuted()); refreshOptions(); }
+export function toggleMute() { setSetting('mute', !getSetting('mute')); }
 
 // Fullscreen, then lock to landscape where the browser allows it (Android Chrome); iOS Safari has no page
 // fullscreen, so the option is hidden there.
@@ -88,6 +81,7 @@ export function startGame(seed, daily) {
   initAudio();
   newGame(daily ? dailyChassis(daily) : chassisId, seed);
   G.daily = daily || '';
+  G.modsOn = daily ? true : opt.modsOn;   // daily runs always offer sector modifiers
   startRunMeta();
   resetInput();
   resetHud();
@@ -148,15 +142,14 @@ export function renderChassis() {
   el.chassisGrid.innerHTML = html;
   const date = utcDate(), best = parseInt(load(dailyKey(date)) || '0', 10) || 0;
   el.dailyLine.textContent = 'Daily run ' + date + ' (UTC) · ' + chassisById(dailyChassis(date)).name + ' · same seed for everyone' + (best ? ' · your best ' + best : '');
-  el.optUnlockAll.textContent = 'Sandbox: all chassis unlocked — ' + (unlockAll() ? 'ON' : 'OFF');
-  el.optUnlockAll.classList.toggle('on', unlockAll());
 }
 export function startDaily() { const d = utcDate(); startGame(dailySeed(d), d); }
-function toggleUnlockAll() {
-  setUnlockAll(!unlockAll());
+// Called when the sandbox setting or progress changes: keep the selection on an open chassis.
+export function refreshChassis() {
   if (!chassisOpen(chassisId)) { chassisId = 'scout'; store('ff_chassis', chassisId); }
-  renderChassis(); refreshOptions();
+  renderChassis();
 }
+function clearDailyBests() { for (const k of keys('ff_daily_')) remove(k); refreshChassis(); }
 
 /* ---------- sector modifier picker ---------- */
 export let modOffer = [];
@@ -396,7 +389,7 @@ export function quickBuy(i) {
 function bind(id, fn) {
   $(id).addEventListener('click', (e) => { e.preventDefault(); initAudio(); fn(); if (e.currentTarget.blur) e.currentTarget.blur(); });
 }
-export function initMenus(toggleAuto, setTouchUI) {
+export function initMenus() {
   bind('btnPlay', () => startGame());
   bind('btnRestart', () => startGame());
   bind('btnRestartP', () => startGame());
@@ -409,21 +402,17 @@ export function initMenus(toggleAuto, setTouchUI) {
   bind('btnPause', () => { if (ui.state === 'play') pauseGame(); else if (ui.state === 'paused') resumeGame(); });
   bind('btnUp', () => { if (ui.state === 'upgrade') resumeGame(); else openUpgrades(); });
   bind('btnMute', toggleMute);
-  bind('optSound', toggleMute);
-  bind('optTouch', () => setTouchUI(!opt.touchUI, true));
-  bind('optAuto', toggleAuto);
-  bind('optAutoUp', () => { opt.levelUp = LEVELUP_NEXT[opt.levelUp]; store('ff_levelup', opt.levelUp); refreshOptions(); });
+  bind('btnSettings', () => openSettings('menu'));
+  bind('btnSettingsP', () => openSettings('paused'));
+  initSettingsUI({ refreshOptions, showOnly, setState, renderChassis: refreshChassis, toggleFullscreen, resolveInputModes,
+    resetProgress: () => { resetProgress(); refreshChassis(); }, clearDaily: clearDailyBests });
   bind('btnMutReroll', rerollMutation);
   bind('btnDaily', startDaily);
-  bind('optUnlockAll', toggleUnlockAll);
-  bind('optUnlockAllP', toggleUnlockAll);
   el.modGrid.addEventListener('click', (e) => {
     const b = e.target.closest ? e.target.closest('[data-mod]') : null;
     if (b) { initAudio(); pickSectorMod(b.getAttribute('data-mod')); }
   });
-  bind('optShake', () => { opt.shakeK = opt.shakeK >= 1 ? 0.4 : opt.shakeK > 0 ? 0 : 1; store('ff_shake', String(opt.shakeK)); refreshOptions(); });
-  bind('optFull', toggleFullscreen);
-  document.addEventListener('fullscreenchange', refreshOptions);
+
   bind('btnQuickTree', () => { hideQuick(); openUpgrades(); });
   bind('btnQuickClose', hideQuick);
   el.quickCards.addEventListener('click', (e) => {
@@ -431,7 +420,7 @@ export function initMenus(toggleAuto, setTouchUI) {
     if (b) { initAudio(); quickBuy(parseInt(b.getAttribute('data-q'), 10)); }
   });
   el.quick.addEventListener('pointerdown', (e) => e.stopPropagation());
-  bind('optVibrate', () => { opt.vibrate = !opt.vibrate; store('ff_vibrate', opt.vibrate ? '1' : '0'); refreshOptions(); });
+
   el.ovUp.addEventListener('click', (e) => {
     if (!e.target.closest) return;
     const t = e.target.closest('[data-tab]');

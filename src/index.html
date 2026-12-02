@@ -51,11 +51,10 @@
     <div class="sub">Pop hostiles, drink their energy and evolve your craft. 8 chassis · 8 upgrade paths · 16 evolutions · 21 mutations.</div>
     <div class="secT">CHOOSE YOUR CHASSIS</div>
     <div id="chassisGrid"></div>
-    <button class="opt mini" id="optUnlockAll">Sandbox: unlock all chassis</button>
-    <div id="startRow"><button class="btn" id="btnPlay">DIVE IN</button><button class="btn daily" id="btnDaily">DAILY RUN</button></div>
+    <div id="startRow"><button class="btn" id="btnPlay">DIVE IN</button><button class="btn daily" id="btnDaily">DAILY RUN</button><button class="btn alt" id="btnSettings">SETTINGS</button></div>
     <div class="sub" id="dailyLine"></div>
     <div class="keys">
-      <div id="keysDesk"><b>DESKTOP</b><kbd>WASD</kbd> move · mouse aim · click fire · <kbd>Space</kbd> dash · <kbd>Q</kbd> overdrive<br><kbd>E</kbd> upgrade tree · <kbd>1</kbd>–<kbd>3</kbd> quick picks · <kbd>F</kbd> auto-fire · <kbd>P</kbd> pause · <kbd>M</kbd> mute</div>
+      <div id="keysDesk"><b>DESKTOP</b><kbd>WASD</kbd> move · mouse aim · click fire · <kbd>Space</kbd> dash · <kbd>Q</kbd> overdrive<br><kbd>E</kbd> upgrade tree · <kbd>1</kbd>–<kbd>3</kbd> quick picks · <kbd>O</kbd> settings · <kbd>F</kbd> auto-fire · <kbd>P</kbd> pause · <kbd>M</kbd> mute</div>
       <div><b>TOUCH</b>Left thumb: move stick · Right thumb: aim &amp; fire<br>AUTO aims and fires for you · DASH, or a quick tap on the right side, to dodge · OD fires Overdrive</div>
     </div>
     <div class="sub" id="bestLine" style="margin:4px 0 0"></div>
@@ -65,18 +64,9 @@
 <div class="ov" id="ovPause">
   <div class="panel">
     <h2>PAUSED</h2>
-    <div class="opts">
-      <button class="opt" id="optSound">Sound</button>
-      <button class="opt" id="optTouch">Touch controls</button>
-      <button class="opt" id="optAuto">Auto-fire</button>
-      <button class="opt" id="optAutoUp">Level-up picks</button>
-      <button class="opt" id="optVibrate">Vibration</button>
-      <button class="opt" id="optShake">Screen shake</button>
-      <button class="opt" id="optFull">Fullscreen</button>
-      <button class="opt" id="optUnlockAllP">Unlock all chassis</button>
-    </div>
     <button class="btn" id="btnResume">RESUME</button>
     <button class="btn alt" id="btnUpFromPause">UPGRADES</button>
+    <button class="btn alt" id="btnSettingsP">SETTINGS</button>
     <button class="btn alt" id="btnRestartP">RESTART</button>
     <button class="btn alt" id="btnMenuP">MENU</button>
   </div>
@@ -104,6 +94,15 @@
     <div id="mutGrid"></div>
     <button class="btn alt" id="btnMutReroll">REROLL · 1 POINT <kbd>R</kbd></button>
     <button class="btn alt" id="btnMutSkip">SKIP · +1 UPGRADE POINT</button>
+  </div>
+</div>
+
+<div class="ov" id="ovSettings">
+  <div class="panel wide settings">
+    <div id="setHead"><h2>SETTINGS</h2><button class="btn alt" id="btnSetBack">BACK <kbd>Esc</kbd></button></div>
+    <div id="setTabs" role="tablist"></div>
+    <div id="setBody"></div>
+    <div id="setFoot"><button class="btn alt" id="btnSetResetSec">RESET SECTION</button><button class="btn alt" id="btnSetResetAll">RESET ALL TO DEFAULTS</button></div>
   </div>
 </div>
 

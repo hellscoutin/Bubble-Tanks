@@ -257,6 +257,40 @@ body.touch .hbtn.od { display: none; }
 .mod .mn { font-weight: 900; font-size: 15px; color: #8fd6ff; }
 .mod .md { font-size: 12px; color: var(--dim); margin-top: 6px; line-height: 1.4; }
 .mod .mk { font-size: 10px; margin-top: 8px; color: #7aa4b3; letter-spacing: .1em; font-weight: 800; }
+
+/* Settings screen */
+.panel.settings { max-width: 760px; }
+#setHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+#setHead h2 { margin: 0; }
+#setHead .btn { margin: 0; padding: 9px 16px; font-size: 13px; }
+#setTabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-bottom: 10px; }
+@media (max-width: 640px) { #setTabs { grid-template-columns: repeat(3, 1fr); } }
+#setTabs .tab { color: #8fd6ff; padding: 8px 3px; }
+#setBody { display: flex; flex-direction: column; gap: 6px; min-height: 180px; }
+.setRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.setRow.changed { border-color: rgba(143,214,255,.45); }
+.setL { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.setL b { font-size: 13px; color: var(--ink); }
+.setL span { font-size: 11px; color: var(--dim); line-height: 1.35; }
+.setC { flex: none; }
+.seg { display: inline-flex; border: 1.5px solid var(--line); border-radius: 11px; overflow: hidden; }
+.seg button { min-height: 36px; min-width: 64px; padding: 6px 10px; background: transparent; color: var(--dim); border: 0; border-left: 1px solid var(--line);
+              font: 800 11.5px/1 system-ui, sans-serif; cursor: pointer; touch-action: manipulation; }
+.seg button:first-child { border-left: 0; }
+.seg button.on { background: rgba(141,255,196,.16); color: #8dffc4; }
+.tog { min-width: 70px; min-height: 36px; border-radius: 18px; border: 1.5px solid var(--line); background: rgba(255,255,255,.05); color: var(--dim);
+       font: 900 12px/1 system-ui, sans-serif; letter-spacing: .08em; cursor: pointer; touch-action: manipulation; }
+.tog.on { color: #8dffc4; border-color: rgba(141,255,196,.6); background: rgba(141,255,196,.12); }
+.sld { display: flex; align-items: center; gap: 8px; }
+.sld input { width: min(180px, 34vw); accent-color: #8fd6ff; height: 28px; }
+.sld output { min-width: 42px; text-align: right; font: 800 12px/1 system-ui, sans-serif; color: var(--ink); }
+.opt.act { min-height: 36px; padding: 6px 14px; }
+.opt.act.armed, #btnSetResetAll.armed { color: #ff8a8a; border-color: rgba(255,138,138,.7); }
+#setBody button[disabled], #setBody input[disabled] { opacity: .4; cursor: default; }
+#setFoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+#setFoot .btn { margin: 0; padding: 9px 14px; font-size: 12px; }
+@media (max-width: 560px) { .setRow { flex-direction: column; align-items: stretch; } .setC { align-self: flex-start; } }
+body.touch #btnSetBack kbd { display: none; }
 </style>
 </head>
 <body>
@@ -300,11 +334,10 @@ body.touch .hbtn.od { display: none; }
     <div class="sub">Pop hostiles, drink their energy and evolve your craft. 8 chassis · 8 upgrade paths · 16 evolutions · 21 mutations.</div>
     <div class="secT">CHOOSE YOUR CHASSIS</div>
     <div id="chassisGrid"></div>
-    <button class="opt mini" id="optUnlockAll">Sandbox: unlock all chassis</button>
-    <div id="startRow"><button class="btn" id="btnPlay">DIVE IN</button><button class="btn daily" id="btnDaily">DAILY RUN</button></div>
+    <div id="startRow"><button class="btn" id="btnPlay">DIVE IN</button><button class="btn daily" id="btnDaily">DAILY RUN</button><button class="btn alt" id="btnSettings">SETTINGS</button></div>
     <div class="sub" id="dailyLine"></div>
     <div class="keys">
-      <div id="keysDesk"><b>DESKTOP</b><kbd>WASD</kbd> move · mouse aim · click fire · <kbd>Space</kbd> dash · <kbd>Q</kbd> overdrive<br><kbd>E</kbd> upgrade tree · <kbd>1</kbd>–<kbd>3</kbd> quick picks · <kbd>F</kbd> auto-fire · <kbd>P</kbd> pause · <kbd>M</kbd> mute</div>
+      <div id="keysDesk"><b>DESKTOP</b><kbd>WASD</kbd> move · mouse aim · click fire · <kbd>Space</kbd> dash · <kbd>Q</kbd> overdrive<br><kbd>E</kbd> upgrade tree · <kbd>1</kbd>–<kbd>3</kbd> quick picks · <kbd>O</kbd> settings · <kbd>F</kbd> auto-fire · <kbd>P</kbd> pause · <kbd>M</kbd> mute</div>
       <div><b>TOUCH</b>Left thumb: move stick · Right thumb: aim &amp; fire<br>AUTO aims and fires for you · DASH, or a quick tap on the right side, to dodge · OD fires Overdrive</div>
     </div>
     <div class="sub" id="bestLine" style="margin:4px 0 0"></div>
@@ -314,18 +347,9 @@ body.touch .hbtn.od { display: none; }
 <div class="ov" id="ovPause">
   <div class="panel">
     <h2>PAUSED</h2>
-    <div class="opts">
-      <button class="opt" id="optSound">Sound</button>
-      <button class="opt" id="optTouch">Touch controls</button>
-      <button class="opt" id="optAuto">Auto-fire</button>
-      <button class="opt" id="optAutoUp">Level-up picks</button>
-      <button class="opt" id="optVibrate">Vibration</button>
-      <button class="opt" id="optShake">Screen shake</button>
-      <button class="opt" id="optFull">Fullscreen</button>
-      <button class="opt" id="optUnlockAllP">Unlock all chassis</button>
-    </div>
     <button class="btn" id="btnResume">RESUME</button>
     <button class="btn alt" id="btnUpFromPause">UPGRADES</button>
+    <button class="btn alt" id="btnSettingsP">SETTINGS</button>
     <button class="btn alt" id="btnRestartP">RESTART</button>
     <button class="btn alt" id="btnMenuP">MENU</button>
   </div>
@@ -353,6 +377,15 @@ body.touch .hbtn.od { display: none; }
     <div id="mutGrid"></div>
     <button class="btn alt" id="btnMutReroll">REROLL · 1 POINT <kbd>R</kbd></button>
     <button class="btn alt" id="btnMutSkip">SKIP · +1 UPGRADE POINT</button>
+  </div>
+</div>
+
+<div class="ov" id="ovSettings">
+  <div class="panel wide settings">
+    <div id="setHead"><h2>SETTINGS</h2><button class="btn alt" id="btnSetBack">BACK <kbd>Esc</kbd></button></div>
+    <div id="setTabs" role="tablist"></div>
+    <div id="setBody"></div>
+    <div id="setFoot"><button class="btn alt" id="btnSetResetSec">RESET SECTION</button><button class="btn alt" id="btnSetResetAll">RESET ALL TO DEFAULTS</button></div>
   </div>
 </div>
 
@@ -419,11 +452,6 @@ body.touch .hbtn.od { display: none; }
       "mutGrid",
       "chassisGrid",
       "bestLine",
-      "optSound",
-      "optTouch",
-      "optAuto",
-      "optAutoUp",
-      "optVibrate",
       "quick",
       "quickCards",
       "quickPts",
@@ -434,15 +462,16 @@ body.touch .hbtn.od { display: none; }
       "status",
       "btnOD",
       "btnODT",
-      "optShake",
-      "optFull",
       "ovMod",
       "modGrid",
       "modTitle",
       "btnDaily",
       "dailyLine",
-      "optUnlockAll",
-      "optUnlockAllP"
+      "ovSettings",
+      "setTabs",
+      "setBody",
+      "btnSetResetSec",
+      "btnSetResetAll"
     ];
     for (const id of ids) el[id] = $(id);
   }
@@ -452,8 +481,10 @@ body.touch .hbtn.od { display: none; }
     // outside play the scene is only redrawn when something changed
     resetClock: false,
     // set when leaving a menu so the paused time isn't simulated
-    quick: false
+    quick: false,
     // the level-up quick-pick tray is up
+    settingsFrom: "menu"
+    // where the Settings screen returns to: 'menu' or 'paused'
   };
 
   // src/core/pool.js
@@ -5280,7 +5311,18 @@ body.touch .hbtn.od { display: none; }
   var TAP_MS = 180;
   var TAP_PX = 14;
   var STICK_R = 54;
-  var opt = { touchUI: false, auto: false, levelUp: "quick", vibrate: true, shakeK: 1 };
+  var opt = {
+    touchUI: false,
+    auto: false,
+    levelUp: "quick",
+    vibrate: true,
+    shakeK: 1,
+    flashK: 1,
+    deadzone: MOVE_DZ,
+    tapDash: true,
+    heartbeat: true,
+    modsOn: true
+  };
   var input = {
     keys: {},
     mouseX: 640,
@@ -5374,8 +5416,9 @@ body.touch .hbtn.od { display: none; }
     if (k.KeyD || k.ArrowRight) ix += 1;
     if (k.KeyW || k.ArrowUp) iy -= 1;
     if (k.KeyS || k.ArrowDown) iy += 1;
-    if (input.move && input.move.mag > MOVE_DZ) {
-      const mk = (input.move.mag - MOVE_DZ) / (1 - MOVE_DZ) / input.move.mag;
+    const dz = opt.deadzone;
+    if (input.move && input.move.mag > dz) {
+      const mk = (input.move.mag - dz) / (1 - dz) / input.move.mag;
       ix += input.move.vx * mk;
       iy += input.move.vy * mk;
     }
@@ -6265,10 +6308,10 @@ body.touch .hbtn.od { display: none; }
   }
   function previewNode(p, id, max) {
     const after = statsWith(p, id), before = p.s, out = [];
-    for (const [label, get, d, suf] of SHOW) {
+    for (const [label2, get, d, suf] of SHOW) {
       const a2 = get(before), b = get(after);
       if (Math.abs(b - a2) < 1e-9 || fmt(a2, d, "") === fmt(b, d, "")) continue;
-      out.push({ label, before: a2, after: b, text: label + " " + fmt(a2, d, suf) + " → " + fmt(b, d, suf) });
+      out.push({ label: label2, before: a2, after: b, text: label2 + " " + fmt(a2, d, suf) + " → " + fmt(b, d, suf) });
       if (out.length >= (max || 3)) break;
     }
     return out;
@@ -6367,6 +6410,231 @@ body.touch .hbtn.od { display: none; }
       return null;
     }
   }
+  function remove(k) {
+    try {
+      localStorage.removeItem(k);
+    } catch (e) {
+    }
+  }
+  function keys(prefix) {
+    const out = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf(prefix) === 0) out.push(k);
+      }
+    } catch (e) {
+    }
+    return out;
+  }
+
+  // src/core/settings.js
+  var SETTINGS_KEY = "ff_settings";
+  var SECTIONS = ["Gameplay", "Controls", "Audio", "Feedback", "Display", "Progress"];
+  var SETTINGS = [
+    {
+      id: "levelUp",
+      section: "Gameplay",
+      label: "Level-up picks",
+      type: "choice",
+      def: "quick",
+      values: [["quick", "Quick cards"], ["full", "Full tree"], ["off", "Off"]],
+      help: "Quick cards let you pick an upgrade without pausing; the full tree pauses."
+    },
+    {
+      id: "autoFire",
+      section: "Gameplay",
+      label: "Auto-fire",
+      type: "choice",
+      def: "auto",
+      values: [["auto", "Auto"], ["on", "On"], ["off", "Off"]],
+      help: "Auto: on with touch controls, off with a mouse."
+    },
+    {
+      id: "modsOn",
+      section: "Gameplay",
+      label: "Sector modifiers",
+      type: "toggle",
+      def: true,
+      nextRun: true,
+      help: "Choose a risk-for-reward modifier at the start of each sector. Daily runs always use them."
+    },
+    {
+      id: "touch",
+      section: "Controls",
+      label: "Touch controls",
+      type: "choice",
+      def: "auto",
+      values: [["auto", "Auto"], ["on", "On"], ["off", "Off"]],
+      help: "Auto follows whichever you use: touch or mouse."
+    },
+    {
+      id: "deadzone",
+      section: "Controls",
+      label: "Move-stick deadzone",
+      type: "slider",
+      def: 0.12,
+      min: 0,
+      max: 0.3,
+      step: 0.02,
+      fmt: (v) => Math.round(v * 100) + "%",
+      help: "How far the thumb moves before the tank does."
+    },
+    {
+      id: "tapDash",
+      section: "Controls",
+      label: "Quick tap to dash",
+      type: "toggle",
+      def: true,
+      help: "A quick, still tap on the right side of the screen dashes."
+    },
+    { id: "mute", section: "Audio", label: "Sound", type: "toggle", def: false, invert: true },
+    { id: "volume", section: "Audio", label: "Volume", type: "slider", def: 1, min: 0, max: 1, step: 0.05, fmt: (v) => Math.round(v * 100) + "%" },
+    { id: "heartbeat", section: "Audio", label: "Low-integrity heartbeat", type: "toggle", def: true },
+    {
+      id: "shake",
+      section: "Feedback",
+      label: "Screen shake",
+      type: "choice",
+      def: (env2) => env2.reducedMotion ? 0.4 : 1,
+      values: [[1, "Full"], [0.4, "Low"], [0, "Off"]]
+    },
+    {
+      id: "flash",
+      section: "Feedback",
+      label: "Screen flashes",
+      type: "choice",
+      def: (env2) => env2.reducedMotion ? 0.5 : 1,
+      values: [[1, "Full"], [0.5, "Low"], [0, "Off"]],
+      help: "Red and white flashes on big hits, pops and evolutions."
+    },
+    { id: "vibrate", section: "Feedback", label: "Vibration (Android)", type: "toggle", def: true },
+    {
+      id: "fullscreen",
+      section: "Display",
+      label: "Fullscreen + landscape",
+      type: "action",
+      button: "Toggle",
+      help: "Where the browser allows it (not iPhone Safari)."
+    },
+    { id: "unlockAll", section: "Progress", label: "Sandbox: unlock all chassis", type: "toggle", def: false },
+    {
+      id: "resetProgress",
+      section: "Progress",
+      label: "Reset chassis progress",
+      type: "action",
+      button: "Reset",
+      confirm: true,
+      where: ["menu"],
+      help: "Locks the unlockable chassis again and clears the goals reached."
+    },
+    { id: "clearDaily", section: "Progress", label: "Clear daily-run bests", type: "action", button: "Clear", confirm: true, where: ["menu"] }
+  ];
+  var BY_ID = {};
+  for (const s of SETTINGS) BY_ID[s.id] = s;
+  var env = { coarse: false, reducedMotion: false };
+  var values = {};
+  function defaultOf(id) {
+    const s = BY_ID[id];
+    return typeof s.def === "function" ? s.def(env) : s.def;
+  }
+  function validate(id, v) {
+    const s = BY_ID[id];
+    if (!s || s.type === "action") return void 0;
+    if (s.type === "toggle") return typeof v === "boolean" ? v : void 0;
+    if (s.type === "choice") {
+      for (const [val] of s.values) if (val === v) return val;
+      return void 0;
+    }
+    if (s.type === "slider") {
+      const n = typeof v === "number" ? v : parseFloat(v);
+      if (!Number.isFinite(n)) return void 0;
+      const k = Math.round((Math.min(s.max, Math.max(s.min, n)) - s.min) / s.step);
+      return +(s.min + k * s.step).toFixed(4);
+    }
+    return void 0;
+  }
+  var LEGACY = {
+    levelUp: () => {
+      const v = load("ff_levelup");
+      if (v === "quick" || v === "full" || v === "off") return v;
+      return load("ff_autoup") === "0" ? "off" : void 0;
+    },
+    autoFire: () => {
+      const v = load("ff_auto");
+      return v === "1" ? "on" : v === "0" ? "off" : void 0;
+    },
+    touch: () => {
+      const v = load("ff_touch");
+      return v === "1" ? "on" : v === "0" ? "off" : void 0;
+    },
+    mute: () => {
+      const v = load("ff_mute");
+      return v === "1" ? true : v === "0" ? false : void 0;
+    },
+    shake: () => {
+      const v = load("ff_shake");
+      return v === null ? void 0 : parseFloat(v);
+    },
+    vibrate: () => {
+      const v = load("ff_vibrate");
+      return v === "0" ? false : v === "1" ? true : void 0;
+    },
+    unlockAll: () => {
+      const v = load("ff_unlockall");
+      return v === "1" ? true : v === "0" ? false : void 0;
+    }
+  };
+  var LEGACY_KEYS = ["ff_levelup", "ff_autoup", "ff_auto", "ff_touch", "ff_mute", "ff_shake", "ff_vibrate", "ff_unlockall"];
+  function save() {
+    store(SETTINGS_KEY, JSON.stringify(values));
+  }
+  function initSettings(device) {
+    env = Object.assign({ coarse: false, reducedMotion: false }, device || {});
+    values = {};
+    let saved2 = null;
+    try {
+      saved2 = JSON.parse(load(SETTINGS_KEY) || "null");
+    } catch (e) {
+      saved2 = null;
+    }
+    const migrating = !saved2 || typeof saved2 !== "object";
+    for (const s of SETTINGS) {
+      if (s.type === "action") continue;
+      let v = migrating ? LEGACY[s.id] ? LEGACY[s.id]() : void 0 : saved2[s.id];
+      v = validate(s.id, v);
+      values[s.id] = v === void 0 ? defaultOf(s.id) : v;
+    }
+    if (migrating) {
+      for (const k of LEGACY_KEYS) remove(k);
+      save();
+    }
+    return values;
+  }
+  function getSetting(id) {
+    return values[id] !== void 0 ? values[id] : defaultOf(id);
+  }
+  function setSetting(id, v) {
+    const ok = validate(id, v);
+    if (ok === void 0) return false;
+    const changed = values[id] !== ok;
+    values[id] = ok;
+    save();
+    if (changed) emit("settingChanged", id, ok);
+    return true;
+  }
+  function resetSettings(section) {
+    for (const s of SETTINGS) {
+      if (s.type === "action" || section && s.section !== section) continue;
+      const d = defaultOf(s.id), changed = values[s.id] !== d;
+      values[s.id] = d;
+      if (changed) emit("settingChanged", s.id, d);
+    }
+    save();
+  }
+  function isDefault(id) {
+    return getSetting(id) === defaultOf(id);
+  }
 
   // src/ui/meta.js
   function loadProg() {
@@ -6378,14 +6646,15 @@ body.touch .hbtn.od { display: none; }
     return newProgress();
   }
   var meta = { prog: loadProg(), base: null, guardians: 0, fresh: [] };
-  function save() {
+  function save2() {
     store("ff_prog", JSON.stringify(meta.prog));
   }
   function unlockAll() {
-    return load("ff_unlockall") === "1";
+    return getSetting("unlockAll");
   }
-  function setUnlockAll(v) {
-    store("ff_unlockall", v ? "1" : "0");
+  function resetProgress() {
+    meta.prog = newProgress();
+    save2();
   }
   function chassisOpen(id) {
     return isUnlocked(meta.prog, id, unlockAll());
@@ -6398,7 +6667,7 @@ body.touch .hbtn.od { display: none; }
   function checkUnlocks() {
     if (!meta.base || !G) return [];
     const got = evaluate(meta.prog, meta.base, { kills: G.kills, wave: G.wave, guardians: meta.guardians, mutations: mutCount(G.player) });
-    save();
+    save2();
     const p = G.player;
     for (const id of got) {
       meta.fresh.push(id);
@@ -6428,7 +6697,10 @@ body.touch .hbtn.od { display: none; }
     lastPop = now;
     return 1 + 0.035 * combo;
   }
-  var Snd = { ac: null, master: null, noiseBuf: null, muted: load("ff_mute") === "1", last: {} };
+  var Snd = { ac: null, master: null, noiseBuf: null, muted: false, vol: 1, last: {} };
+  function gainValue() {
+    return Snd.muted ? 0 : 0.5 * Snd.vol;
+  }
   function isMuted() {
     return Snd.muted;
   }
@@ -6439,7 +6711,7 @@ body.touch .hbtn.od { display: none; }
         if (!AC) return;
         Snd.ac = new AC();
         Snd.master = Snd.ac.createGain();
-        Snd.master.gain.value = Snd.muted ? 0 : 0.5;
+        Snd.master.gain.value = gainValue();
         const comp = Snd.ac.createDynamicsCompressor ? Snd.ac.createDynamicsCompressor() : null;
         if (comp) {
           comp.threshold.value = -14;
@@ -6466,9 +6738,15 @@ body.touch .hbtn.od { display: none; }
   }
   function setMuted(m) {
     Snd.muted = !!m;
-    store("ff_mute", Snd.muted ? "1" : "0");
     try {
-      if (Snd.master) Snd.master.gain.value = Snd.muted ? 0 : 0.5;
+      if (Snd.master) Snd.master.gain.value = gainValue();
+    } catch (e) {
+    }
+  }
+  function setVolume(v) {
+    Snd.vol = Math.max(0, Math.min(1, v));
+    try {
+      if (Snd.master) Snd.master.gain.value = gainValue();
     } catch (e) {
     }
   }
@@ -6621,6 +6899,401 @@ body.touch .hbtn.od { display: none; }
     on("sfx", sfx);
   }
 
+  // src/ui/settings.js
+  var deps = null;
+  var tab = 0;
+  var armed = null;
+  var armT = 0;
+  function applySetting(id, v) {
+    switch (id) {
+      case "levelUp":
+        opt.levelUp = v;
+        break;
+      case "autoFire":
+      case "touch":
+        if (deps) deps.resolveInputModes();
+        break;
+      case "modsOn":
+        opt.modsOn = v;
+        break;
+      case "deadzone":
+        opt.deadzone = v;
+        break;
+      case "tapDash":
+        opt.tapDash = v;
+        break;
+      case "mute":
+        setMuted(v);
+        break;
+      case "volume":
+        setVolume(v);
+        break;
+      case "heartbeat":
+        opt.heartbeat = v;
+        break;
+      case "shake":
+        opt.shakeK = v;
+        break;
+      case "flash":
+        opt.flashK = v;
+        break;
+      case "vibrate":
+        opt.vibrate = v;
+        break;
+      case "unlockAll":
+        if (deps) deps.renderChassis();
+        break;
+      default:
+        break;
+    }
+  }
+  function applyAllSettings() {
+    for (const s of SETTINGS) if (s.type !== "action") applySetting(s.id, getSetting(s.id));
+  }
+  function fsSupported() {
+    return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  }
+  function fsOn() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+  function visible(s) {
+    return !(s.id === "fullscreen" && !fsSupported());
+  }
+  function lockedHere(s) {
+    return s.where && s.where.indexOf(ui.settingsFrom === "paused" ? "pause" : "menu") < 0;
+  }
+  function label(s, v) {
+    for (const [val, l] of s.values) if (val === v) return l;
+    return String(v);
+  }
+  function control(s) {
+    const v = getSetting(s.id), dis = lockedHere(s) ? " disabled" : "";
+    if (s.type === "choice") {
+      return '<div class="seg" role="radiogroup" aria-label="' + s.label + '">' + s.values.map(([val, l], i) => '<button class="' + (val === v ? "on" : "") + '" role="radio" aria-checked="' + (val === v) + '" data-set="' + s.id + '" data-i="' + i + '"' + dis + ">" + l + "</button>").join("") + "</div>";
+    }
+    if (s.type === "toggle") {
+      const shown = s.invert ? !v : v;
+      return '<button class="tog' + (shown ? " on" : "") + '" role="switch" aria-checked="' + shown + '" data-set="' + s.id + '" data-tog="1"' + dis + ">" + (shown ? "ON" : "OFF") + "</button>";
+    }
+    if (s.type === "slider") {
+      return '<div class="sld"><input type="range" min="' + s.min + '" max="' + s.max + '" step="' + s.step + '" value="' + v + '" data-set="' + s.id + '" aria-label="' + s.label + '"' + dis + "><output>" + (s.fmt ? s.fmt(v) : v) + "</output></div>";
+    }
+    const text = armed === s.id ? "Tap again to confirm" : s.id === "fullscreen" ? fsOn() ? "Exit fullscreen" : "Go fullscreen" : s.button;
+    return '<button class="opt act' + (armed === s.id ? " armed" : "") + '" data-act="' + s.id + '"' + dis + ">" + text + "</button>";
+  }
+  function renderSettings() {
+    el.setTabs.innerHTML = SECTIONS.map((sec2, i) => '<button class="tab' + (i === tab ? " sel" : "") + '" role="tab" aria-selected="' + (i === tab) + '" data-stab="' + i + '">' + sec2.toUpperCase() + "</button>").join("");
+    const sec = SECTIONS[tab];
+    el.setBody.innerHTML = SETTINGS.filter((s) => s.section === sec && visible(s)).map((s) => {
+      const changed = s.type !== "action" && !isDefault(s.id);
+      const notes = [];
+      if (s.help) notes.push(s.help);
+      if (changed) notes.push("Default: " + (s.type === "choice" ? label(s, defaultOf(s.id)) : s.type === "slider" ? s.fmt ? s.fmt(defaultOf(s.id)) : defaultOf(s.id) : (s.invert ? !defaultOf(s.id) : defaultOf(s.id)) ? "On" : "Off"));
+      if (s.nextRun && ui.settingsFrom === "paused") notes.push("Applies from the next run.");
+      if (lockedHere(s)) notes.push("Available from the main menu.");
+      return '<div class="setRow' + (changed ? " changed" : "") + '"><div class="setL"><b>' + s.label + "</b>" + (notes.length ? "<span>" + notes.join(" ") + "</span>" : "") + '</div><div class="setC">' + control(s) + "</div></div>";
+    }).join("");
+    el.btnSetResetSec.textContent = "RESET " + sec.toUpperCase();
+    el.btnSetResetAll.textContent = armed === "__all" ? "TAP AGAIN TO RESET ALL" : "RESET ALL TO DEFAULTS";
+    el.btnSetResetAll.classList.toggle("armed", armed === "__all");
+  }
+  function openSettings(from) {
+    ui.settingsFrom = from;
+    armed = null;
+    renderSettings();
+    deps.showOnly("settings");
+    deps.setState("settings");
+  }
+  function closeSettings() {
+    armed = null;
+    if (ui.settingsFrom === "paused") {
+      deps.showOnly("pause");
+      deps.setState("paused");
+    } else {
+      deps.renderChassis();
+      deps.showOnly("start");
+      deps.setState("menu");
+    }
+  }
+  function settingsTab(d) {
+    tab = (tab + d + SECTIONS.length) % SECTIONS.length;
+    armed = null;
+    renderSettings();
+  }
+  function arm(id) {
+    const now = performance.now();
+    if (armed === id && now - armT < 3e3) {
+      armed = null;
+      return true;
+    }
+    armed = id;
+    armT = now;
+    renderSettings();
+    sound("deny");
+    return false;
+  }
+  function runAction(id) {
+    const s = BY_ID[id];
+    if (s.confirm && !arm(id)) return;
+    if (id === "fullscreen") deps.toggleFullscreen();
+    else if (id === "resetProgress") deps.resetProgress();
+    else if (id === "clearDaily") deps.clearDaily();
+    sound("buy");
+    renderSettings();
+  }
+  function initSettingsUI(d) {
+    deps = d;
+    on("settingChanged", (id, v) => {
+      applySetting(id, v);
+      deps.refreshOptions();
+      if (ui.state === "settings") renderSettings();
+    });
+    el.setTabs.addEventListener("click", (e) => {
+      const b = e.target.closest ? e.target.closest("[data-stab]") : null;
+      if (b) {
+        tab = parseInt(b.getAttribute("data-stab"), 10) || 0;
+        armed = null;
+        renderSettings();
+      }
+    });
+    el.setBody.addEventListener("click", (e) => {
+      if (!e.target.closest) return;
+      initAudio();
+      const a2 = e.target.closest("[data-act]");
+      if (a2 && !a2.disabled) {
+        runAction(a2.getAttribute("data-act"));
+        return;
+      }
+      const b = e.target.closest("[data-set]");
+      if (!b || b.disabled || b.tagName === "INPUT") return;
+      const s = BY_ID[b.getAttribute("data-set")];
+      if (s.type === "choice") setSetting(s.id, s.values[parseInt(b.getAttribute("data-i"), 10)][0]);
+      else if (s.type === "toggle") setSetting(s.id, !getSetting(s.id));
+      sound("pick");
+    });
+    el.setBody.addEventListener("input", (e) => {
+      const t = e.target;
+      if (t.tagName !== "INPUT" || !t.getAttribute("data-set")) return;
+      const s = BY_ID[t.getAttribute("data-set")];
+      setSetting(s.id, parseFloat(t.value));
+      const out = t.parentNode.querySelector("output");
+      if (out) out.textContent = s.fmt ? s.fmt(getSetting(s.id)) : getSetting(s.id);
+    });
+    el.setBody.addEventListener("change", () => renderSettings());
+    $("btnSetBack").addEventListener("click", (e) => {
+      e.preventDefault();
+      closeSettings();
+    });
+    el.btnSetResetSec.addEventListener("click", (e) => {
+      e.preventDefault();
+      resetSettings(SECTIONS[tab]);
+      sound("buy");
+      renderSettings();
+    });
+    el.btnSetResetAll.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (!arm("__all")) return;
+      resetSettings();
+      sound("buy");
+      renderSettings();
+    });
+    document.addEventListener("fullscreenchange", () => {
+      if (ui.state === "settings") renderSettings();
+    });
+  }
+
+  // src/ui/input.js
+  function mq(q) {
+    try {
+      return !!(window.matchMedia && window.matchMedia(q).matches);
+    } catch (e) {
+      return false;
+    }
+  }
+  var lastTouch = false;
+  function initOptions() {
+    lastTouch = window.matchMedia ? mq("(pointer: coarse)") : "ontouchstart" in window || navigator.maxTouchPoints > 0;
+    initSettings({ coarse: lastTouch, reducedMotion: mq("(prefers-reduced-motion: reduce)") });
+    applyAllSettings();
+    resolveInputModes();
+  }
+  function resolveInputModes() {
+    const t = getSetting("touch"), a2 = getSetting("autoFire");
+    const touchUI = t === "on" || t === "auto" && lastTouch;
+    if (touchUI !== opt.touchUI) resetInput();
+    opt.touchUI = touchUI;
+    opt.auto = a2 === "on" || a2 === "auto" && opt.touchUI;
+    input.last = opt.touchUI ? "touch" : "mouse";
+  }
+  function toggleAuto() {
+    setSetting("autoFire", opt.auto ? "off" : "on");
+  }
+  function onKey(e, down) {
+    const c = e.code;
+    if (c === "ArrowUp" || c === "ArrowDown" || c === "ArrowLeft" || c === "ArrowRight" || c === "Space" || c === "Tab") e.preventDefault();
+    if (!down) {
+      input.keys[c] = false;
+      return;
+    }
+    if (e.repeat) return;
+    initAudio();
+    input.keys[c] = true;
+    if (c === "KeyM") {
+      toggleMute();
+      return;
+    }
+    const digit = c.indexOf("Digit") === 0 ? parseInt(c.charAt(5), 10) : -1;
+    const st = ui.state;
+    if (st === "settings") {
+      if (c === "Escape" || c === "KeyO") closeSettings();
+      else if (c === "ArrowRight" || c === "Tab") settingsTab(1);
+      else if (c === "ArrowLeft") settingsTab(-1);
+      return;
+    }
+    if (c === "KeyO" && (st === "menu" || st === "paused" || st === "play")) {
+      if (st === "play") pauseGame();
+      openSettings(st === "menu" ? "menu" : "paused");
+      return;
+    }
+    if (st === "menu") {
+      if (c === "Enter" || c === "Space") startGame();
+      else if (digit >= 1 && digit <= CHASSIS.length && chassisOpen(CHASSIS[digit - 1].id)) setChassis(CHASSIS[digit - 1].id);
+      else if (c === "KeyD") startDaily();
+      return;
+    }
+    if (st === "over") {
+      if (c === "Enter" || c === "KeyR") startGame();
+      return;
+    }
+    if (st === "play") {
+      input.last = "mouse";
+      if (c === "Space" || c === "ShiftLeft" || c === "ShiftRight") input.dashQueued = true;
+      else if (c === "KeyP" || c === "Escape") pauseGame();
+      else if (c === "KeyE" || c === "KeyU" || c === "Tab") {
+        hideQuick();
+        openUpgrades();
+      } else if (c === "KeyF") toggleAuto();
+      else if (c === "KeyQ") input.odQueued = true;
+      else if (digit >= 1 && digit <= 3 && quickOpen()) quickBuy(digit - 1);
+    } else if (st === "paused") {
+      if (c === "KeyP" || c === "Escape") resumeGame();
+      else if (c === "KeyE" || c === "KeyU" || c === "Tab") openUpgrades();
+    } else if (st === "upgrade") {
+      if (c === "KeyE" || c === "KeyU" || c === "Tab" || c === "Escape" || c === "Enter") resumeGame();
+      else if (digit >= 1 && digit <= PATHS.length) setUpTab(digit - 1);
+      else if (c === "ArrowRight") setUpTab(getUpTab() + 1);
+      else if (c === "ArrowLeft") setUpTab(getUpTab() - 1);
+    } else if (st === "modpick") {
+      if (digit >= 1 && digit <= modOffer.length) pickSectorMod(modOffer[digit - 1].id, true);
+    } else if (st === "mutate") {
+      if (digit >= 1 && digit <= mutOffer.length) pickMutation(mutOffer[digit - 1].id, true);
+      else if (c === "KeyR") rerollMutation();
+    }
+  }
+  function newStick(e) {
+    return { id: e.pointerId, ox: e.clientX, oy: e.clientY, sx: e.clientX, sy: e.clientY, vx: 0, vy: 0, mag: 0, t0: performance.now(), travel: 0 };
+  }
+  function stickSet(st, x, y) {
+    st.travel = Math.max(st.travel, Math.hypot(x - st.sx, y - st.sy));
+    let dx = x - st.ox, dy = y - st.oy, d = Math.hypot(dx, dy);
+    if (d > STICK_R) {
+      st.ox += dx / d * (d - STICK_R);
+      st.oy += dy / d * (d - STICK_R);
+      dx = x - st.ox;
+      dy = y - st.oy;
+      d = STICK_R;
+    }
+    st.vx = dx / STICK_R;
+    st.vy = dy / STICK_R;
+    st.mag = d / STICK_R;
+  }
+  function pointerEnd(e) {
+    if (input.move && e.pointerId === input.move.id) input.move = null;
+    else if (input.aim && e.pointerId === input.aim.id) {
+      const st = input.aim;
+      if (e.type === "pointerup" && ui.state === "play" && opt.tapDash && st.travel < TAP_PX && performance.now() - st.t0 < TAP_MS) input.dashQueued = true;
+      input.aim = null;
+    } else if (e.pointerType === "mouse" ? e.button === 0 : true) input.mouseDown = false;
+  }
+  function initInput(canvas3) {
+    window.addEventListener("keydown", (e) => onKey(e, true));
+    window.addEventListener("keyup", (e) => onKey(e, false));
+    window.addEventListener("blur", () => {
+      resetInput();
+      if (ui.state === "play") pauseGame();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && ui.state === "play") pauseGame();
+    });
+    window.addEventListener("contextmenu", (e) => e.preventDefault());
+    window.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "touch" && e.pointerType !== "mouse") return;
+      const touchy = e.pointerType === "touch";
+      if (touchy === lastTouch) return;
+      lastTouch = touchy;
+      if (getSetting("touch") !== "auto" && getSetting("autoFire") !== "auto") return;
+      resolveInputModes();
+      refreshOptions();
+    }, true);
+    canvas3.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      initAudio();
+      if (ui.state !== "play") return;
+      const isTouch = e.pointerType !== "mouse";
+      if (isTouch && opt.touchUI) {
+        input.last = "touch";
+        if (e.clientX < view.W / 2 && !input.move) input.move = newStick(e);
+        else if (!input.aim) input.aim = newStick(e);
+        else if (!input.move) input.move = newStick(e);
+      } else {
+        input.last = "mouse";
+        input.mouseX = e.clientX;
+        input.mouseY = e.clientY;
+        if (e.button === 2) input.dashQueued = true;
+        else input.mouseDown = true;
+      }
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (input.move && e.pointerId === input.move.id) {
+        stickSet(input.move, e.clientX, e.clientY);
+        return;
+      }
+      if (input.aim && e.pointerId === input.aim.id) {
+        stickSet(input.aim, e.clientX, e.clientY);
+        return;
+      }
+      if (e.pointerType === "mouse" || !opt.touchUI) {
+        input.mouseX = e.clientX;
+        input.mouseY = e.clientY;
+        if (e.pointerType === "mouse" && ui.state === "play") input.last = "mouse";
+      }
+    });
+    window.addEventListener("pointerup", pointerEnd);
+    window.addEventListener("pointercancel", pointerEnd);
+    document.addEventListener("touchmove", (e) => {
+      if (!e.target.closest || !e.target.closest(".panel")) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener("gesturestart", (e) => e.preventDefault());
+    el.btnDash.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      initAudio();
+      if (ui.state === "play") input.dashQueued = true;
+    });
+    for (const b of [el.btnOD, el.btnODT]) b.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      initAudio();
+      if (ui.state === "play") input.odQueued = true;
+    });
+    el.btnAuto.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      initAudio();
+      toggleAuto();
+    });
+  }
+
   // src/ui/menus.js
   var chassisId = chassisById(load("ff_chassis") || "scout").id;
   if (!chassisOpen(chassisId)) chassisId = "scout";
@@ -6637,6 +7310,7 @@ body.touch .hbtn.od { display: none; }
     el.ovMut.classList.toggle("show", ov === "mut");
     el.ovOver.classList.toggle("show", ov === "over");
     el.ovMod.classList.toggle("show", ov === "mod");
+    el.ovSettings.classList.toggle("show", ov === "settings");
   }
   function setState(s) {
     ui.state = s;
@@ -6646,25 +7320,6 @@ body.touch .hbtn.od { display: none; }
   }
   function refreshOptions() {
     const muted = isMuted();
-    el.optSound.textContent = "Sound: " + (muted ? "OFF" : "ON");
-    el.optSound.classList.toggle("on", !muted);
-    el.optTouch.textContent = "Touch controls: " + (opt.touchUI ? "ON" : "OFF");
-    el.optTouch.classList.toggle("on", opt.touchUI);
-    el.optAuto.textContent = "Auto-fire: " + (opt.auto ? "ON" : "OFF");
-    el.optAuto.classList.toggle("on", opt.auto);
-    el.optAutoUp.textContent = "Level-up picks: " + LEVELUP_LABEL[opt.levelUp];
-    el.optAutoUp.classList.toggle("on", opt.levelUp !== "off");
-    el.optVibrate.textContent = "Vibration (Android): " + (opt.vibrate ? "ON" : "OFF");
-    el.optVibrate.classList.toggle("on", opt.vibrate);
-    el.optShake.textContent = "Screen shake: " + (opt.shakeK >= 1 ? "FULL" : opt.shakeK > 0 ? "LOW" : "OFF");
-    el.optShake.classList.toggle("on", opt.shakeK > 0);
-    const fsOk = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
-    el.optFull.style.display = fsOk ? "" : "none";
-    const fsOn = !!(document.fullscreenElement || document.webkitFullscreenElement);
-    el.optFull.textContent = "Fullscreen + landscape: " + (fsOn ? "ON" : "OFF");
-    el.optFull.classList.toggle("on", fsOn);
-    el.optUnlockAllP.textContent = "Unlock all chassis (sandbox): " + (unlockAll() ? "ON" : "OFF");
-    el.optUnlockAllP.classList.toggle("on", unlockAll());
     el.sndWave.style.display = muted ? "none" : "";
     el.btnMute.style.opacity = muted ? "0.55" : "1";
     el.btnAuto.classList.toggle("on", opt.auto);
@@ -6673,11 +7328,8 @@ body.touch .hbtn.od { display: none; }
     ui.renderDirty = true;
     syncQuick();
   }
-  var LEVELUP_LABEL = { quick: "QUICK CARDS", full: "FULL TREE", off: "OFF" };
-  var LEVELUP_NEXT = { quick: "full", full: "off", off: "quick" };
   function toggleMute() {
-    setMuted(!isMuted());
-    refreshOptions();
+    setSetting("mute", !getSetting("mute"));
   }
   function toggleFullscreen() {
     const d = document, root = d.documentElement;
@@ -6710,6 +7362,7 @@ body.touch .hbtn.od { display: none; }
     initAudio();
     newGame(daily ? dailyChassis(daily) : chassisId, seed);
     G.daily = daily || "";
+    G.modsOn = daily ? true : opt.modsOn;
     startRunMeta();
     resetInput();
     resetHud();
@@ -6776,21 +7429,21 @@ body.touch .hbtn.od { display: none; }
     el.chassisGrid.innerHTML = html;
     const date = utcDate(), best2 = parseInt(load(dailyKey(date)) || "0", 10) || 0;
     el.dailyLine.textContent = "Daily run " + date + " (UTC) · " + chassisById(dailyChassis(date)).name + " · same seed for everyone" + (best2 ? " · your best " + best2 : "");
-    el.optUnlockAll.textContent = "Sandbox: all chassis unlocked — " + (unlockAll() ? "ON" : "OFF");
-    el.optUnlockAll.classList.toggle("on", unlockAll());
   }
   function startDaily() {
     const d = utcDate();
     startGame(dailySeed(d), d);
   }
-  function toggleUnlockAll() {
-    setUnlockAll(!unlockAll());
+  function refreshChassis() {
     if (!chassisOpen(chassisId)) {
       chassisId = "scout";
       store("ff_chassis", chassisId);
     }
     renderChassis();
-    refreshOptions();
+  }
+  function clearDailyBests() {
+    for (const k of keys("ff_daily_")) remove(k);
+    refreshChassis();
   }
   var modOffer = [];
   function openModPicker() {
@@ -7056,7 +7709,7 @@ body.touch .hbtn.od { display: none; }
       if (e.currentTarget.blur) e.currentTarget.blur();
     });
   }
-  function initMenus(toggleAuto2, setTouchUI2) {
+  function initMenus() {
     bind("btnPlay", () => startGame());
     bind("btnRestart", () => startGame());
     bind("btnRestartP", () => startGame());
@@ -7075,18 +7728,23 @@ body.touch .hbtn.od { display: none; }
       else openUpgrades();
     });
     bind("btnMute", toggleMute);
-    bind("optSound", toggleMute);
-    bind("optTouch", () => setTouchUI2(!opt.touchUI, true));
-    bind("optAuto", toggleAuto2);
-    bind("optAutoUp", () => {
-      opt.levelUp = LEVELUP_NEXT[opt.levelUp];
-      store("ff_levelup", opt.levelUp);
-      refreshOptions();
+    bind("btnSettings", () => openSettings("menu"));
+    bind("btnSettingsP", () => openSettings("paused"));
+    initSettingsUI({
+      refreshOptions,
+      showOnly,
+      setState,
+      renderChassis: refreshChassis,
+      toggleFullscreen,
+      resolveInputModes,
+      resetProgress: () => {
+        resetProgress();
+        refreshChassis();
+      },
+      clearDaily: clearDailyBests
     });
     bind("btnMutReroll", rerollMutation);
     bind("btnDaily", startDaily);
-    bind("optUnlockAll", toggleUnlockAll);
-    bind("optUnlockAllP", toggleUnlockAll);
     el.modGrid.addEventListener("click", (e) => {
       const b = e.target.closest ? e.target.closest("[data-mod]") : null;
       if (b) {
@@ -7094,13 +7752,6 @@ body.touch .hbtn.od { display: none; }
         pickSectorMod(b.getAttribute("data-mod"));
       }
     });
-    bind("optShake", () => {
-      opt.shakeK = opt.shakeK >= 1 ? 0.4 : opt.shakeK > 0 ? 0 : 1;
-      store("ff_shake", String(opt.shakeK));
-      refreshOptions();
-    });
-    bind("optFull", toggleFullscreen);
-    document.addEventListener("fullscreenchange", refreshOptions);
     bind("btnQuickTree", () => {
       hideQuick();
       openUpgrades();
@@ -7114,11 +7765,6 @@ body.touch .hbtn.od { display: none; }
       }
     });
     el.quick.addEventListener("pointerdown", (e) => e.stopPropagation());
-    bind("optVibrate", () => {
-      opt.vibrate = !opt.vibrate;
-      store("ff_vibrate", opt.vibrate ? "1" : "0");
-      refreshOptions();
-    });
     el.ovUp.addEventListener("click", (e) => {
       if (!e.target.closest) return;
       const t = e.target.closest("[data-tab]");
@@ -7154,201 +7800,6 @@ body.touch .hbtn.od { display: none; }
     on("gameOver", gameOver);
     renderChassis();
     if (best > 0) el.bestLine.textContent = "Best score: " + best;
-  }
-
-  // src/ui/input.js
-  function mq(q) {
-    try {
-      return !!(window.matchMedia && window.matchMedia(q).matches);
-    } catch (e) {
-      return false;
-    }
-  }
-  var savedTouch = null;
-  var savedAuto = null;
-  function initOptions() {
-    const coarse = window.matchMedia ? mq("(pointer: coarse)") : "ontouchstart" in window || navigator.maxTouchPoints > 0;
-    savedTouch = load("ff_touch");
-    savedAuto = load("ff_auto");
-    opt.touchUI = savedTouch !== null ? savedTouch === "1" : coarse;
-    opt.auto = savedAuto !== null ? savedAuto === "1" : coarse;
-    const lv = load("ff_levelup");
-    opt.levelUp = lv === "quick" || lv === "full" || lv === "off" ? lv : load("ff_autoup") === "0" ? "off" : "quick";
-    opt.vibrate = load("ff_vibrate") !== "0";
-    const sk = parseFloat(load("ff_shake"));
-    opt.shakeK = sk === 0 || sk === 0.4 || sk === 1 ? sk : mq("(prefers-reduced-motion: reduce)") ? 0.4 : 1;
-    input.last = opt.touchUI ? "touch" : "mouse";
-  }
-  function toggleAuto() {
-    opt.auto = !opt.auto;
-    savedAuto = opt.auto ? "1" : "0";
-    store("ff_auto", savedAuto);
-    refreshOptions();
-  }
-  function setTouchUI(on2, save2) {
-    opt.touchUI = on2;
-    if (save2) {
-      savedTouch = on2 ? "1" : "0";
-      store("ff_touch", savedTouch);
-    }
-    resetInput();
-    refreshOptions();
-  }
-  function onKey(e, down) {
-    const c = e.code;
-    if (c === "ArrowUp" || c === "ArrowDown" || c === "ArrowLeft" || c === "ArrowRight" || c === "Space" || c === "Tab") e.preventDefault();
-    if (!down) {
-      input.keys[c] = false;
-      return;
-    }
-    if (e.repeat) return;
-    initAudio();
-    input.keys[c] = true;
-    if (c === "KeyM") {
-      toggleMute();
-      return;
-    }
-    const digit = c.indexOf("Digit") === 0 ? parseInt(c.charAt(5), 10) : -1;
-    const st = ui.state;
-    if (st === "menu") {
-      if (c === "Enter" || c === "Space") startGame();
-      else if (digit >= 1 && digit <= CHASSIS.length && chassisOpen(CHASSIS[digit - 1].id)) setChassis(CHASSIS[digit - 1].id);
-      else if (c === "KeyD") startDaily();
-      return;
-    }
-    if (st === "over") {
-      if (c === "Enter" || c === "KeyR") startGame();
-      return;
-    }
-    if (st === "play") {
-      input.last = "mouse";
-      if (c === "Space" || c === "ShiftLeft" || c === "ShiftRight") input.dashQueued = true;
-      else if (c === "KeyP" || c === "Escape") pauseGame();
-      else if (c === "KeyE" || c === "KeyU" || c === "Tab") {
-        hideQuick();
-        openUpgrades();
-      } else if (c === "KeyF") toggleAuto();
-      else if (c === "KeyQ") input.odQueued = true;
-      else if (digit >= 1 && digit <= 3 && quickOpen()) quickBuy(digit - 1);
-    } else if (st === "paused") {
-      if (c === "KeyP" || c === "Escape") resumeGame();
-      else if (c === "KeyE" || c === "KeyU" || c === "Tab") openUpgrades();
-    } else if (st === "upgrade") {
-      if (c === "KeyE" || c === "KeyU" || c === "Tab" || c === "Escape" || c === "Enter") resumeGame();
-      else if (digit >= 1 && digit <= PATHS.length) setUpTab(digit - 1);
-      else if (c === "ArrowRight") setUpTab(getUpTab() + 1);
-      else if (c === "ArrowLeft") setUpTab(getUpTab() - 1);
-    } else if (st === "modpick") {
-      if (digit >= 1 && digit <= modOffer.length) pickSectorMod(modOffer[digit - 1].id, true);
-    } else if (st === "mutate") {
-      if (digit >= 1 && digit <= mutOffer.length) pickMutation(mutOffer[digit - 1].id, true);
-      else if (c === "KeyR") rerollMutation();
-    }
-  }
-  function newStick(e) {
-    return { id: e.pointerId, ox: e.clientX, oy: e.clientY, sx: e.clientX, sy: e.clientY, vx: 0, vy: 0, mag: 0, t0: performance.now(), travel: 0 };
-  }
-  function stickSet(st, x, y) {
-    st.travel = Math.max(st.travel, Math.hypot(x - st.sx, y - st.sy));
-    let dx = x - st.ox, dy = y - st.oy, d = Math.hypot(dx, dy);
-    if (d > STICK_R) {
-      st.ox += dx / d * (d - STICK_R);
-      st.oy += dy / d * (d - STICK_R);
-      dx = x - st.ox;
-      dy = y - st.oy;
-      d = STICK_R;
-    }
-    st.vx = dx / STICK_R;
-    st.vy = dy / STICK_R;
-    st.mag = d / STICK_R;
-  }
-  function pointerEnd(e) {
-    if (input.move && e.pointerId === input.move.id) input.move = null;
-    else if (input.aim && e.pointerId === input.aim.id) {
-      const st = input.aim;
-      if (e.type === "pointerup" && ui.state === "play" && st.travel < TAP_PX && performance.now() - st.t0 < TAP_MS) input.dashQueued = true;
-      input.aim = null;
-    } else if (e.pointerType === "mouse" ? e.button === 0 : true) input.mouseDown = false;
-  }
-  function initInput(canvas3) {
-    window.addEventListener("keydown", (e) => onKey(e, true));
-    window.addEventListener("keyup", (e) => onKey(e, false));
-    window.addEventListener("blur", () => {
-      resetInput();
-      if (ui.state === "play") pauseGame();
-    });
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden && ui.state === "play") pauseGame();
-    });
-    window.addEventListener("contextmenu", (e) => e.preventDefault());
-    window.addEventListener("pointerdown", (e) => {
-      if (savedTouch !== null) return;
-      if (e.pointerType !== "touch" && e.pointerType !== "mouse") return;
-      const touchy = e.pointerType === "touch";
-      if (touchy === opt.touchUI) return;
-      opt.touchUI = touchy;
-      if (savedAuto === null) opt.auto = touchy;
-      resetInput();
-      input.last = touchy ? "touch" : "mouse";
-      refreshOptions();
-    }, true);
-    canvas3.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      initAudio();
-      if (ui.state !== "play") return;
-      const isTouch = e.pointerType !== "mouse";
-      if (isTouch && opt.touchUI) {
-        input.last = "touch";
-        if (e.clientX < view.W / 2 && !input.move) input.move = newStick(e);
-        else if (!input.aim) input.aim = newStick(e);
-        else if (!input.move) input.move = newStick(e);
-      } else {
-        input.last = "mouse";
-        input.mouseX = e.clientX;
-        input.mouseY = e.clientY;
-        if (e.button === 2) input.dashQueued = true;
-        else input.mouseDown = true;
-      }
-    });
-    window.addEventListener("pointermove", (e) => {
-      if (input.move && e.pointerId === input.move.id) {
-        stickSet(input.move, e.clientX, e.clientY);
-        return;
-      }
-      if (input.aim && e.pointerId === input.aim.id) {
-        stickSet(input.aim, e.clientX, e.clientY);
-        return;
-      }
-      if (e.pointerType === "mouse" || !opt.touchUI) {
-        input.mouseX = e.clientX;
-        input.mouseY = e.clientY;
-        if (e.pointerType === "mouse" && ui.state === "play") input.last = "mouse";
-      }
-    });
-    window.addEventListener("pointerup", pointerEnd);
-    window.addEventListener("pointercancel", pointerEnd);
-    document.addEventListener("touchmove", (e) => {
-      if (!e.target.closest || !e.target.closest(".panel")) e.preventDefault();
-    }, { passive: false });
-    document.addEventListener("gesturestart", (e) => e.preventDefault());
-    el.btnDash.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      initAudio();
-      if (ui.state === "play") input.dashQueued = true;
-    });
-    for (const b of [el.btnOD, el.btnODT]) b.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      initAudio();
-      if (ui.state === "play") input.odQueued = true;
-    });
-    el.btnAuto.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      initAudio();
-      toggleAuto();
-    });
   }
 
   // src/render/canvas.js
@@ -8500,7 +8951,7 @@ body.touch .hbtn.od { display: none; }
       ctx.globalAlpha = 1;
     }
     const low = p.hp / p.s.maxHp < 0.3 && !G2.dead ? 0.16 + 0.1 * Math.sin(G2.time * 6) : 0;
-    const v = Math.max(low, G2.flash * 0.9);
+    const v = Math.max(low, G2.flash * 0.9 * opt.flashK);
     if (v > 0.01) drawVignette(clamp(v, 0, 0.6));
     if (bossUp) {
       const bw = Math.min(W * 0.5, 420), bx = (W - bw) / 2, by = H - 30 - S.b, f = clamp(bossFrac(), 0, 1);
@@ -8633,7 +9084,7 @@ body.touch .hbtn.od { display: none; }
   function tickJuice(dt) {
     if (!G || G.dead) return;
     const p = G.player, f = p.hp / p.s.maxHp;
-    if (f >= 0.3) {
+    if (f >= 0.3 || !opt.heartbeat) {
       beatT = 0;
       return;
     }
@@ -8817,7 +9268,7 @@ body.touch .hbtn.od { display: none; }
   initOptions();
   attachAudio();
   attachJuice();
-  initMenus(toggleAuto, setTouchUI);
+  initMenus();
   initMeta();
   initInput(canvas2);
   newGame(chassisId);
@@ -8857,6 +9308,12 @@ body.touch .hbtn.od { display: none; }
       dropPickup,
       applyRecalc,
       buildInfo,
+      getSetting,
+      setSetting,
+      resetSettings,
+      openSettings,
+      closeSettings,
+      toggleFullscreen,
       triggerOD,
       odPath,
       OVERDRIVES,

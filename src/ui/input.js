@@ -3,8 +3,10 @@ import { el, ui } from './dom.js';
 import { startGame, pauseGame, resumeGame, openUpgrades, pickMutation, mutOffer, refreshOptions, toggleMute,
   setChassis, setUpTab, getUpTab, quickOpen, quickBuy, hideQuick, rerollMutation, startDaily, modOffer, pickSectorMod } from './menus.js';
 import { chassisOpen } from './meta.js';
+import { openSettings, closeSettings, settingsTab, applyAllSettings } from './settings.js';
+import { initSettings, getSetting, setSetting } from '../core/settings.js';
 import { input, opt, resetInput, TAP_MS, TAP_PX, STICK_R } from '../core/input.js';
-import { store, load } from '../core/storage.js';
+
 import { view } from '../core/view.js';
 import { initAudio } from '../fx/audio.js';
 import { CHASSIS } from '../data/chassis.js';
@@ -13,27 +15,26 @@ import { PATHS } from '../data/paths.js';
 // A touchscreen laptop reports touch points but is driven by a mouse, so default from the primary pointer and
 // follow whichever pointer is actually used, until the player sets the option themselves.
 function mq(q) { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } }
-let savedTouch = null, savedAuto = null;
+let lastTouch = false;   // was the last pointer a finger? (drives the Auto settings)
 
+// Load settings (migrating old keys), then apply them all.
 export function initOptions() {
-  const coarse = window.matchMedia ? mq('(pointer: coarse)') : (('ontouchstart' in window) || navigator.maxTouchPoints > 0);
-  savedTouch = load('ff_touch'); savedAuto = load('ff_auto');
-  opt.touchUI = savedTouch !== null ? savedTouch === '1' : coarse;
-  opt.auto = savedAuto !== null ? savedAuto === '1' : coarse;
-  const lv = load('ff_levelup');
-  opt.levelUp = lv === 'quick' || lv === 'full' || lv === 'off' ? lv : (load('ff_autoup') === '0' ? 'off' : 'quick');
-  opt.vibrate = load('ff_vibrate') !== '0';
-  const sk = parseFloat(load('ff_shake'));
-  opt.shakeK = sk === 0 || sk === 0.4 || sk === 1 ? sk : (mq('(prefers-reduced-motion: reduce)') ? 0.4 : 1);
+  lastTouch = window.matchMedia ? mq('(pointer: coarse)') : (('ontouchstart' in window) || navigator.maxTouchPoints > 0);
+  initSettings({ coarse: lastTouch, reducedMotion: mq('(prefers-reduced-motion: reduce)') });
+  applyAllSettings();
+  resolveInputModes();
+}
+// Touch controls and auto-fire are On, Off, or Auto (follow the pointer in use).
+export function resolveInputModes() {
+  const t = getSetting('touch'), a = getSetting('autoFire');
+  const touchUI = t === 'on' || (t === 'auto' && lastTouch);
+  if (touchUI !== opt.touchUI) resetInput();
+  opt.touchUI = touchUI;
+  opt.auto = a === 'on' || (a === 'auto' && opt.touchUI);
   input.last = opt.touchUI ? 'touch' : 'mouse';
 }
-export function toggleAuto() { opt.auto = !opt.auto; savedAuto = opt.auto ? '1' : '0'; store('ff_auto', savedAuto); refreshOptions(); }
-export function setTouchUI(on, save) {
-  opt.touchUI = on;
-  if (save) { savedTouch = on ? '1' : '0'; store('ff_touch', savedTouch); }
-  resetInput();
-  refreshOptions();
-}
+// F key and the AUTO button: an explicit choice that overrides Auto.
+export function toggleAuto() { setSetting('autoFire', opt.auto ? 'off' : 'on'); }
 
 function onKey(e, down) {
   const c = e.code;
@@ -45,6 +46,17 @@ function onKey(e, down) {
   if (c === 'KeyM') { toggleMute(); return; }
   const digit = c.indexOf('Digit') === 0 ? parseInt(c.charAt(5), 10) : -1;
   const st = ui.state;
+  if (st === 'settings') {
+    if (c === 'Escape' || c === 'KeyO') closeSettings();
+    else if (c === 'ArrowRight' || c === 'Tab') settingsTab(1);
+    else if (c === 'ArrowLeft') settingsTab(-1);
+    return;
+  }
+  if (c === 'KeyO' && (st === 'menu' || st === 'paused' || st === 'play')) {
+    if (st === 'play') pauseGame();
+    openSettings(st === 'menu' ? 'menu' : 'paused');
+    return;
+  }
   if (st === 'menu') {
     if (c === 'Enter' || c === 'Space') startGame();
     else if (digit >= 1 && digit <= CHASSIS.length && chassisOpen(CHASSIS[digit - 1].id)) setChassis(CHASSIS[digit - 1].id);
@@ -93,7 +105,7 @@ function pointerEnd(e) {
   else if (input.aim && e.pointerId === input.aim.id) {
     // a quick, still tap on the aim side dashes, so the right thumb never has to leave for the DASH button
     const st = input.aim;
-    if (e.type === 'pointerup' && ui.state === 'play' && st.travel < TAP_PX && performance.now() - st.t0 < TAP_MS) input.dashQueued = true;
+    if (e.type === 'pointerup' && ui.state === 'play' && opt.tapDash && st.travel < TAP_PX && performance.now() - st.t0 < TAP_MS) input.dashQueued = true;
     input.aim = null;
   } else if (e.pointerType === 'mouse' ? e.button === 0 : true) input.mouseDown = false;
 }
@@ -107,14 +119,12 @@ export function initInput(canvas) {
 
   // Hybrid devices: follow whichever pointer the player actually uses, until they pick a setting.
   window.addEventListener('pointerdown', (e) => {
-    if (savedTouch !== null) return;
     if (e.pointerType !== 'touch' && e.pointerType !== 'mouse') return;
     const touchy = e.pointerType === 'touch';
-    if (touchy === opt.touchUI) return;
-    opt.touchUI = touchy;
-    if (savedAuto === null) opt.auto = touchy;
-    resetInput();
-    input.last = touchy ? 'touch' : 'mouse';
+    if (touchy === lastTouch) return;
+    lastTouch = touchy;
+    if (getSetting('touch') !== 'auto' && getSetting('autoFire') !== 'auto') return;
+    resolveInputModes();
     refreshOptions();
   }, true);
 

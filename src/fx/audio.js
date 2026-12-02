@@ -19,7 +19,8 @@ export function comboStep(now) {
   return 1 + 0.035 * combo;
 }
 
-const Snd = { ac: null, master: null, noiseBuf: null, muted: load('ff_mute') === '1', last: {} };
+const Snd = { ac: null, master: null, noiseBuf: null, muted: false, vol: 1, last: {} };
+function gainValue() { return Snd.muted ? 0 : 0.5 * Snd.vol; }
 export function isMuted() { return Snd.muted; }
 
 export function initAudio() {
@@ -29,7 +30,7 @@ export function initAudio() {
       if (!AC) return;
       Snd.ac = new AC();
       Snd.master = Snd.ac.createGain();
-      Snd.master.gain.value = Snd.muted ? 0 : 0.5;
+      Snd.master.gain.value = gainValue();
       // a limiter-style compressor keeps chain reactions from stacking into clipping
       const comp = Snd.ac.createDynamicsCompressor ? Snd.ac.createDynamicsCompressor() : null;
       if (comp) {
@@ -48,10 +49,14 @@ export function initAudio() {
     }
   } catch (e) { Snd.ac = null; }
 }
+// Mute and volume are stored by the Settings screen; these just apply them.
 export function setMuted(m) {
   Snd.muted = !!m;
-  store('ff_mute', Snd.muted ? '1' : '0');
-  try { if (Snd.master) Snd.master.gain.value = Snd.muted ? 0 : 0.5; } catch (e) { /* ignore */ }
+  try { if (Snd.master) Snd.master.gain.value = gainValue(); } catch (e) { /* ignore */ }
+}
+export function setVolume(v) {
+  Snd.vol = Math.max(0, Math.min(1, v));
+  try { if (Snd.master) Snd.master.gain.value = gainValue(); } catch (e) { /* ignore */ }
 }
 
 function tone(type, f0, f1, dur, vol, delay) {
