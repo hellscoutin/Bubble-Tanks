@@ -40,9 +40,10 @@ defineEffect({
     const c = enemiesNear(p.x, p.y, 650);
     if (!c.length) { p.siegeT = 0.4; return; }
     shuffle(c);
-    for (let i = 0; i < Math.min(3, c.length); i++) {
+    const n = p.s.carpet ? 6 : 3;                 // Carpet Bombing: six strikes, every 2.2 s
+    for (let i = 0; i < Math.min(n, c.length); i++) {
       addHazard({ kind: 'shell', x: c[i].x + c[i].vx * 0.5, y: c[i].y + c[i].vy * 0.5, r: 72, dmg: p.s.siegeDmg, life: 0.85, max: 0.85 });
     }
-    p.siegeT = 3;
+    p.siegeT = p.s.carpet ? 2.2 : 3;
   }
 });

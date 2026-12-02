@@ -7,7 +7,8 @@ export function initDom() {
     'touchBtns', 'btnDash', 'btnAuto', 'sndWave', 'btnMute', 'ovStart', 'ovPause', 'ovUp', 'ovMut', 'ovOver',
     'upTabs', 'upNodes', 'upSide', 'upPts', 'mutGrid', 'chassisGrid', 'bestLine',
     'optSound', 'optTouch', 'optAuto', 'optAutoUp', 'optVibrate',
-    'quick', 'quickCards', 'quickPts', 'btnMutReroll', 'odBar', 'odFill', 'odTxt', 'status', 'btnOD', 'btnODT', 'optShake', 'optFull'];
+    'quick', 'quickCards', 'quickPts', 'btnMutReroll', 'odBar', 'odFill', 'odTxt', 'status', 'btnOD', 'btnODT', 'optShake', 'optFull',
+    'ovMod', 'modGrid', 'modTitle', 'btnDaily', 'dailyLine', 'optUnlockAll', 'optUnlockAllP'];
   for (const id of ids) el[id] = $(id);
 }
 

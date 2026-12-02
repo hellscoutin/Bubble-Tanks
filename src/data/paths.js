@@ -1,6 +1,7 @@
 // Upgrade paths. Each node and evolution states what it changes as stat modifiers (see data/stats.js).
 // Behaviour that a stat switches on (orbit guards, mines, chain sparks...) lives in sim/effects/.
 import { CAP_REQ } from './constants.js';
+import { ASCENSIONS, ASC_REQ } from './ascensions.js';
 
 export const PATHS = [
   { id: 'ord', name: 'ORDNANCE', short: 'O', title: 'GUNNER', adj: 'SIEGE', color: '#ffb347',
@@ -139,10 +140,20 @@ export const PATHS = [
         mods: [{ s: 'maxShield', add: 30 }, { s: 'scrap', set: true }] } ] }
 ];
 
-// Flat index of every node and evolution: id -> { def, path, pi, cap }.
+// Flat index of every node, evolution and ascension: id -> { def, path, pi, cap, asc, parent }.
+// Ascensions are listed after the evolutions so their derive() runs after the evolution's.
 export const NODE = {};
 for (let i = 0; i < PATHS.length; i++) {
   const P = PATHS[i];
-  for (const n of P.nodes) NODE[n.id] = { def: n, path: P, pi: i, cap: false };
-  for (const c of P.caps) { c.max = 1; c.req = CAP_REQ; NODE[c.id] = { def: c, path: P, pi: i, cap: true }; }
+  for (const n of P.nodes) NODE[n.id] = { def: n, path: P, pi: i, cap: false, asc: false };
+  for (const c of P.caps) { c.max = 1; c.req = CAP_REQ; NODE[c.id] = { def: c, path: P, pi: i, cap: true, asc: false }; }
+  P.asc = P.caps.map(c => ASCENSIONS[c.id]);
+}
+for (let i = 0; i < PATHS.length; i++) {
+  const P = PATHS[i];
+  P.caps.forEach((c, k) => {
+    const a = P.asc[k];
+    a.max = 1; a.req = ASC_REQ; a.parent = c.id;
+    NODE[a.id] = { def: a, path: P, pi: i, cap: false, asc: true, parent: c.id };
+  });
 }

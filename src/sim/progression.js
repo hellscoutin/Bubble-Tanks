@@ -7,6 +7,7 @@ import { ROMAN } from '../data/constants.js';
 import { computeStats } from './stats.js';
 import { refreshEffects } from './hooks.js';
 import { shuffle, rnd } from '../core/rng.js';
+import { emit } from '../core/events.js';
 
 export function newPlayer(ch) {
   const up = {}, mut = {};
@@ -48,6 +49,7 @@ export function pathPoints(p, P) {
   let t = 0;
   for (const n of P.nodes) t += p.up[n.id];
   for (const c of P.caps) t += p.up[c.id];
+  for (const a of P.asc) t += p.up[a.id];
   return t;
 }
 // 'ok' | 'max' | 'excl' (other evolution taken) | 'lock' (path points short) | 'pts' (no points)
@@ -55,6 +57,10 @@ export function nodeState(p, id) {
   const N = NODE[id], t = p.up[id];
   if (t >= N.def.max) return 'max';
   if (N.cap) for (const c of N.path.caps) if (p.up[c.id] > 0) return 'excl';
+  if (N.asc && !p.up[N.parent]) {           // an ascension needs its own evolution
+    for (const c of N.path.caps) if (c.id !== N.parent && p.up[c.id] > 0) return 'excl';
+    return 'lock';
+  }
   if (pathPoints(p, N.path) < N.def.req) return 'lock';
   if (p.points <= 0) return 'pts';
   return 'ok';
@@ -81,6 +87,7 @@ export function buyNode(p, id) {
   if (id === 'film' || id === 'scrap') p.shield = p.s.maxShield;
   if (id === 'phoenix') p.phoenixReady = true;
   if (id === 'phase') p.charges = p.s.dashMax;
+  if (NODE[id].cap || NODE[id].asc) emit('evolve', id);
   return true;
 }
 

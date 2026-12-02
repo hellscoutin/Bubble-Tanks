@@ -57,9 +57,9 @@ export function quickPicks(p, n) {
   const cand = [];
   PATHS.forEach((P, pi) => {
     const pts = pathPoints(p, P);
-    for (const N of P.nodes.concat(P.caps)) {
+    for (const N of P.nodes.concat(P.caps, P.asc)) {
       if (nodeState(p, N.id) !== 'ok') continue;
-      const cap = NODE[N.id].cap;
+      const cap = NODE[N.id].cap || NODE[N.id].asc;
       let score = (cap ? 6 : 0) + 0.6 * pts;
       for (const L of P.nodes.concat(P.caps)) if (!cap && L.req > pts && L.req === pts + 1) score += 1.5;   // opens a gate
       if (pts === 0) score += 0.3;

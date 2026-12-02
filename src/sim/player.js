@@ -105,7 +105,7 @@ export function updatePlayer(dt) {
     const ds = active.onDashMove;
     for (let i = 0; i < ds.length; i++) ds[i].onDashMove(p, dt);
   } else {
-    const top = s.speed * p.dynS, t = Math.min(1, s.accel * dt);
+    const top = s.speed * p.dynS * G.tetherK, t = Math.min(1, s.accel * dt);
     p.vx += (ix * top - p.vx) * t;
     p.vy += (iy * top - p.vy) * t;
   }

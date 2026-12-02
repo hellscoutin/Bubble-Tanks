@@ -3,13 +3,19 @@
 A bubble-arena twin-stick shooter: pop hostiles, collect their energy and evolve your craft along eight upgrade
 paths, with evolutions, mutations, fusions and eight chassis. Plays with mouse and keyboard or touch.
 
-- **Enemies:** swarmers, shooters, splitters, dashers, bruisers, puffers, lancers and wardens. Elites roll affixes
+- **Enemies:** swarmers, shooters, splitters, dashers, bruisers, puffers, lancers, wardens, lobbers, tetherers,
+  menders and hoarders. Elites roll affixes
   (Shielded, Volatile, Swift, Splitting, Regenerating, Orbiting Shards), shown as coloured pips.
 - **Bosses:** a mini-boss on the third wave of each sector (Brood Mother, Twin Lancers, Bruiser King) and a
   guardian every fifth wave, rotating Guardian, Hydra, Lighthouse and Maelstrom, each with phases at 66% and 33%.
 - **Builds:** level-ups offer three quick-pick cards without pausing (or the full tree, in the pause menu); every
   node shows its before → after stats. Owning both halves of a pair unlocks a fusion evolution in the mutation
   offer (8 in all); a point rerolls an offer.
+- **Ascension:** at 12 points in a path, your evolution can ascend once more (16 ascensions). Every evolution
+  reshapes the hull, and evolving or ascending gets its own moment.
+- **Modes and progress:** a Daily Run seeded from the UTC date (same run for everyone, local best kept), a
+  choice of three sector modifiers at the start of each sector, and chassis that unlock as you reach goals
+  (or all at once with the sandbox toggle).
 - **Overdrive:** pops charge a meter; when full, Q (or the OD button) fires an ability from your dominant path:
   Barrage, Bulwark, Time Slow, Nova Cascade, Thunderclap, Frost Nova, Airstrike or Vacuum.
 - **Waves:** formations (stream, pincer, encircle), a build-up / steady / mini-boss / peak / guardian curve in
@@ -19,8 +25,9 @@ paths, with evolutions, mutations, fusions and eight chassis. Plays with mouse a
   reduced motion starts on LOW), damage-direction arcs, off-screen attack warnings, stereo-panned sound with
   combo pitch and a low-integrity heartbeat, vibration on Android, and a fullscreen + landscape option.
 
-**Play:** open `index.html` in a browser. It is one self-contained file (no external scripts, styles or
-assets), so it works straight from disk or from any static host such as GitHub Pages.
+**Play:** open `index.html` in a browser. It is one self-contained file (no external scripts or styles), so it
+works straight from disk or from any static host such as GitHub Pages. Served over http(s) it is also an
+installable app that plays offline (web app manifest + service worker; the files sit beside `index.html`).
 
 ## Working on it
 
@@ -49,8 +56,10 @@ src/
   render/        canvas drawing (background cache, world layers, player, overlay, interpolation)
   fx/            event-bus listeners: Web Audio synth and feedback (particles, hit-stop, shake, vibration)
   ui/            DOM HUD, menus, input wiring, styles, HTML template
-test/            units, stats parity against the original recalc(), content and systems scenarios, headless smoke test
-build.mjs        esbuild bundle + inline into the HTML template
+  meta/          daily-run seeding and chassis-unlock rules (pure)
+  assets/        PWA icons; sw.js is the service-worker template
+test/            units, stats parity against the original recalc(), content / systems / stretch scenarios, smoke test
+build.mjs        esbuild bundle + inline into the HTML template; writes manifest, versioned sw.js and icons
 ```
 
 ### Adding things

@@ -68,7 +68,8 @@ export function spawnEnemy(type, x, y, elite, opts) {
   };
   if (e.elite) { e.r *= 1.35; e.hp *= 3; e.touch *= 1.4; e.xp *= 3; e.mass *= 1.8; }
   if (d.init) d.init(e, sc);
-  e.hp *= G.player.s.enemyHp;
+  e.hp *= G.player.s.enemyHp * G.mod.hp;
+  e.spd *= G.mod.spd;
   e.maxHp = e.hp;
   if (opts) {
     if (opts.hpScale) { e.hp *= opts.hpScale; e.maxHp = e.hp; }
@@ -78,6 +79,7 @@ export function spawnEnemy(type, x, y, elite, opts) {
     if (opts.child) { e.child = true; e.xp *= 0.5; }
   }
   if (e.elite || (opts && opts.affixes)) rollAffixes(e, opts && opts.affixes);
+  else if (G.mod.volatile > 0 && !d.boss && rand(0, 1) < G.mod.volatile) rollAffixes(e, ['volatile']);   // Volatile Sea
   if (d.boss) joinBossGroup(e, d);
   G.enemies.push(e);
   grid.insert(e);       // visible to queries for the rest of this step
@@ -94,6 +96,7 @@ export function updateEnemies(dt) {
   const n = es.length;
   C.dt = dt; C.sc = sc;
   G.shards.length = 0;
+  G.tetherK = 1;                 // a Tetherer's beam lowers this; the player reads it next step
   // attack tokens: count wind-ups in progress (bosses don't need tokens)
   G.tokens = 0;
   for (let i = 0; i < n; i++) if (es[i].token && !es[i].dead) G.tokens++;

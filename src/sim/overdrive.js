@@ -35,7 +35,7 @@ export function chargeOD(e) {
   const p = G.player;
   if (G.dead || p.odT > 0) return;
   const before = p.od;
-  p.od = Math.min(OD_MAX, p.od + (e.boss ? 25 : 1 + e.xp * 0.5));
+  p.od = Math.min(OD_MAX, p.od + (e.boss ? 25 : 1 + e.xp * 0.5) * G.mod.od);
   if (before < OD_MAX && p.od >= OD_MAX) emit('odReady');
 }
 
@@ -47,7 +47,7 @@ export function triggerOD() {
   setBanner('OVERDRIVE', def.name);
   ring(p.x, p.y, 160, '#ffe27a', 0.5); ring(p.x, p.y, 90, '#ffffff', 0.4);
   shake(6);
-  if (kind === 'thr') G.warp = 0.35;
+  if (kind === 'thr') G.warpT = Math.max(G.warpT, def.dur);
   else if (kind === 'volt') {
     const c = enemiesNear(p.x, p.y, 520).sort((a, b) => ((a.x - p.x) ** 2 + (a.y - p.y) ** 2) - ((b.x - p.x) ** 2 + (b.y - p.y) ** 2));
     for (let i = 0; i < Math.min(12, c.length); i++) {
@@ -92,10 +92,11 @@ export function updateOD(dt) {
   p.odT -= dt;
   if (p.odT <= 0) {
     p.odT = 0;
-    if (p.odKind === 'thr') G.warp = 1;
     emit('overdriveEnd', p.odKind);
   }
 }
 // Damage and knockback multipliers while Bulwark runs.
-export function guardK(p) { return p.odT > 0 && p.odKind === 'hull' ? 0.2 : 1; }
+export function guardK(p) {
+  return (p.odT > 0 && p.odKind === 'hull' ? 0.2 : 1) * (p.s.citadel && p.stillT > 0.5 ? 0.5 : 1);   // Bulwark; Citadel
+}
 export function knockK(p) { return p.s.knockTaken * (p.odT > 0 && p.odKind === 'hull' ? 0 : 1); }

@@ -28,9 +28,9 @@ defineEffect({
   id: 'orbit', when: s => s.orbitN > 0,
   onTick(p, dt) {
     const s = p.s, oR = p.r + s.orbitR;
-    p.orbitA += dt * 2.7;
+    p.orbitA += dt * 2.7 * (s.seraph ? 1.5 : 1);
     let haloFire = false;
-    if (s.halo) { p.haloT -= dt; if (p.haloT <= 0) { p.haloT = 1.3; haloFire = true; } }
+    if (s.halo) { p.haloT -= dt; if (p.haloT <= 0) { p.haloT = s.seraph ? 0.7 : 1.3; haloFire = true; } }
     for (let i = 0; i < s.orbitN; i++) {
       const oa = p.orbitA + (i / s.orbitN) * TAU, ox = p.x + Math.cos(oa) * oR, oy = p.y + Math.sin(oa) * oR;
       const c = grid.query(ox, oy, 9, pushBuf(), GRID_PAD);

@@ -7,6 +7,10 @@ import './enemies/bruiser.js';
 import './enemies/puffer.js';
 import './enemies/lancer.js';
 import './enemies/warden.js';
+import './enemies/lobber.js';
+import './enemies/tetherer.js';
+import './enemies/mender.js';
+import './enemies/hoarder.js';
 import './enemies/minibosses.js';
 import './enemies/guardian.js';
 import './enemies/sector-bosses.js';
@@ -31,6 +35,7 @@ import { input, opt } from '../core/input.js';
 import { updateOD } from './overdrive.js';
 import { cam, screenToWorldX, screenToWorldY } from '../core/view.js';
 import { chassisById } from '../data/chassis.js';
+import { modRecord } from '../data/modifiers.js';
 
 function notDead(o) { return !o.dead; }
 function alive(o) { return o.life > 0; }
@@ -45,7 +50,8 @@ export function newGame(chassisId, seed) {
   setGame({
     seed: s, time: 0, wave: 0, sector: 1, waveState: 'inter', interT: 1.2, queue: [], spawnT: 0, waveTotal: 1, waveStart: 0,
     enemies: [], bullets: [], ebullets: [], pickups: [], parts: [], texts: [], allies: [], hazards: [], lure: null,
-    warp: 1, tokens: 0, slotSeq: 0, dirK: 1, spawnMul: 1, trauma: 0, kickX: 0, kickY: 0, hurtArcs: [],
+    mod: modRecord(null), modId: '', modSector: 0, modOffer: null, modsOn: true, daily: '',
+    warp: 1, warpT: 0, tetherK: 1, tokens: 0, slotSeq: 0, dirK: 1, spawnMul: 1, trauma: 0, kickX: 0, kickY: 0, hurtArcs: [],
     ehazards: [], shards: [], bosses: [], bossTitle: '', bossMax: 0, bossPhase: 0, bossGuardian: false,
     score: 0, kills: 0, shake: 0, shx: 0, shy: 0, flash: 0, banner: null,
     hitStop: 0, hitStopCd: 0, hitStopLast: 0, slowT: 0,
@@ -79,7 +85,9 @@ export function step(dt) {
   if (!G.dead) { updateOD(dt); updatePlayer(dt); }
   updateWave(dt);
   updateAllies(dt);
-  // Time Slow (Overdrive) runs the enemy side of the world slower
+  // Time Slow (Overdrive) and Ashen Rebirth run the enemy side of the world slower
+  if (G.warpT > 0) G.warpT -= dt;
+  G.warp = G.warpT > 0 ? 0.35 : 1;
   const ew = dt * G.warp;
   updateEnemies(ew);   // rebuilds the grid after moving, for everything below
   updateBossPhase();

@@ -8,6 +8,7 @@
 //   node test/smoke.mjs --seed-base 5000   other seeds (default 1000: chassis i uses seed 1000 + i)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { newGame, step } from '../src/sim/game.js';
+import { chooseSectorMod } from '../src/sim/waves.js';
 import { spawnEnemy } from '../src/sim/enemies/update.js';
 import { spawnShot } from '../src/sim/combat.js';
 import { G, bufDepth } from '../src/sim/state.js';
@@ -155,6 +156,7 @@ function run(chassis, seed, opts) {
   let steps = 0;
   for (; steps < maxSteps; steps++) {
     drive(br);
+    if (G.waveState === 'modwait') chooseSectorMod(G.modOffer[Math.floor(br() * G.modOffer.length)].id);
     step(STEP);
     if (bufDepth() !== 0) throw new Error(`query buffer stack unbalanced (${bufDepth()}) at t=${G.time.toFixed(2)}`);
     for (const k in LIMITS) {

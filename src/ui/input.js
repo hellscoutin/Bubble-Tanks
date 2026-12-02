@@ -1,7 +1,8 @@
 // Keyboard, mouse and touch wiring, plus the input options (touch controls, auto-fire) and their detection.
 import { el, ui } from './dom.js';
 import { startGame, pauseGame, resumeGame, openUpgrades, pickMutation, mutOffer, refreshOptions, toggleMute,
-  setChassis, setUpTab, getUpTab, quickOpen, quickBuy, hideQuick, rerollMutation } from './menus.js';
+  setChassis, setUpTab, getUpTab, quickOpen, quickBuy, hideQuick, rerollMutation, startDaily, modOffer, pickSectorMod } from './menus.js';
+import { chassisOpen } from './meta.js';
 import { input, opt, resetInput, TAP_MS, TAP_PX, STICK_R } from '../core/input.js';
 import { store, load } from '../core/storage.js';
 import { view } from '../core/view.js';
@@ -46,7 +47,8 @@ function onKey(e, down) {
   const st = ui.state;
   if (st === 'menu') {
     if (c === 'Enter' || c === 'Space') startGame();
-    else if (digit >= 1 && digit <= CHASSIS.length) setChassis(CHASSIS[digit - 1].id);
+    else if (digit >= 1 && digit <= CHASSIS.length && chassisOpen(CHASSIS[digit - 1].id)) setChassis(CHASSIS[digit - 1].id);
+    else if (c === 'KeyD') startDaily();
     return;
   }
   if (st === 'over') { if (c === 'Enter' || c === 'KeyR') startGame(); return; }
@@ -66,6 +68,8 @@ function onKey(e, down) {
     else if (digit >= 1 && digit <= PATHS.length) setUpTab(digit - 1);
     else if (c === 'ArrowRight') setUpTab(getUpTab() + 1);
     else if (c === 'ArrowLeft') setUpTab(getUpTab() - 1);
+  } else if (st === 'modpick') {
+    if (digit >= 1 && digit <= modOffer.length) pickSectorMod(modOffer[digit - 1].id, true);
   } else if (st === 'mutate') {
     if (digit >= 1 && digit <= mutOffer.length) pickMutation(mutOffer[digit - 1].id, true);
     else if (c === 'KeyR') rerollMutation();
