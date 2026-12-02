@@ -6,9 +6,8 @@ export function initDom() {
   const ids = ['hud', 'waveLbl', 'waveFill', 'hpFill', 'shFill', 'hpTxt', 'xpFill', 'buildName', 'lvlLbl', 'build2', 'btnUp', 'upBadge',
     'touchBtns', 'btnDash', 'btnAuto', 'sndWave', 'btnMute', 'ovStart', 'ovPause', 'ovUp', 'ovMut', 'ovOver',
     'upTabs', 'upNodes', 'upSide', 'upPts', 'mutGrid', 'chassisGrid', 'bestLine',
-    'optSound', 'optTouch', 'optAuto', 'optAutoUp', 'optVibrate',
-    'quick', 'quickCards', 'quickPts', 'btnMutReroll', 'odBar', 'odFill', 'odTxt', 'status', 'btnOD', 'btnODT', 'optShake', 'optFull',
-    'ovMod', 'modGrid', 'modTitle', 'btnDaily', 'dailyLine', 'optUnlockAll', 'optUnlockAllP'];
+    'quick', 'quickCards', 'quickPts', 'btnMutReroll', 'odBar', 'odFill', 'odTxt', 'status', 'btnOD', 'btnODT',
+    'ovMod', 'modGrid', 'modTitle', 'btnDaily', 'dailyLine', 'ovSettings', 'setTabs', 'setBody', 'btnSetResetSec', 'btnSetResetAll'];
   for (const id of ids) el[id] = $(id);
 }
 
@@ -17,5 +16,6 @@ export const ui = {
   state: 'menu',
   renderDirty: true,   // outside play the scene is only redrawn when something changed
   resetClock: false,   // set when leaving a menu so the paused time isn't simulated
-  quick: false         // the level-up quick-pick tray is up
+  quick: false,        // the level-up quick-pick tray is up
+  settingsFrom: 'menu' // where the Settings screen returns to: 'menu' or 'paused'
 };

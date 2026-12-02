@@ -7,7 +7,7 @@ import { addPart, emitCount, sound } from './fx.js';
 import { emit } from '../core/events.js';
 import { rand } from '../core/rng.js';
 import { angDiff, crand } from '../core/math.js';
-import { input, opt, MOVE_DZ } from '../core/input.js';
+import { input, opt } from '../core/input.js';
 import { screenToWorldX, screenToWorldY } from '../core/view.js';
 import { ARENA_R } from '../data/constants.js';
 import { odActive, triggerOD } from './overdrive.js';
@@ -62,8 +62,9 @@ export function updatePlayer(dt) {
   if (k.KeyD || k.ArrowRight) ix += 1;
   if (k.KeyW || k.ArrowUp) iy -= 1;
   if (k.KeyS || k.ArrowDown) iy += 1;
-  if (input.move && input.move.mag > MOVE_DZ) { // radial deadzone, rescaled so full travel is still full speed
-    const mk = (input.move.mag - MOVE_DZ) / (1 - MOVE_DZ) / input.move.mag;
+  const dz = opt.deadzone;
+  if (input.move && input.move.mag > dz) { // radial deadzone, rescaled so full travel is still full speed
+    const mk = (input.move.mag - dz) / (1 - dz) / input.move.mag;
     ix += input.move.vx * mk; iy += input.move.vy * mk;
   }
   const il = Math.hypot(ix, iy);

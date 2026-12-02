@@ -6,7 +6,9 @@ export const STICK_R = 54;               // virtual stick travel, CSS px
 
 // levelUp: what a level-up shows: 'quick' (three cards, the fight goes on) | 'full' (the whole tree, paused) | 'off'
 // shakeK: screen-shake intensity (1 full, 0.4 low, 0 off); reduced motion defaults to low
-export const opt = { touchUI: false, auto: false, levelUp: 'quick', vibrate: true, shakeK: 1 };
+// The values below are the defaults; the Settings screen (core/settings.js) overwrites them in the browser.
+export const opt = { touchUI: false, auto: false, levelUp: 'quick', vibrate: true, shakeK: 1, flashK: 1,
+  deadzone: MOVE_DZ, tapDash: true, heartbeat: true, modsOn: true };
 
 export const input = {
   keys: {}, mouseX: 640, mouseY: 360, mouseDown: false, last: 'mouse',

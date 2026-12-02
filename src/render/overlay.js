@@ -74,7 +74,7 @@ export function drawOverlay(G, playing) {
 
   // damage vignette / flash
   const low = p.hp / p.s.maxHp < 0.3 && !G.dead ? 0.16 + 0.1 * Math.sin(G.time * 6) : 0;
-  const v = Math.max(low, G.flash * 0.9);
+  const v = Math.max(low, G.flash * 0.9 * opt.flashK);   // flashes scale with the Screen flashes setting
   if (v > 0.01) drawVignette(clamp(v, 0, 0.6));
 
   // boss bar: the whole group's health, its title, and phase marks at 66% / 33% for guardians

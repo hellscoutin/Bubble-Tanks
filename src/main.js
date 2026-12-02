@@ -7,7 +7,7 @@ import { initDom, el, ui, $ } from './ui/dom.js';
 import { updateHud, markHudLayout } from './ui/hud.js';
 import { initMenus, refreshOptions, chassisId, startGame, pauseGame, resumeGame, toMenu, openUpgrades, pickMutation,
   buyNodeUI, setChassis } from './ui/menus.js';
-import { initInput, initOptions, toggleAuto, setTouchUI } from './ui/input.js';
+import { initInput, initOptions } from './ui/input.js';
 import { openModPicker, pickSectorMod, startDaily } from './ui/menus.js';
 import { initMeta, meta, checkUnlocks } from './ui/meta.js';
 import { chooseSectorMod } from './sim/waves.js';
@@ -16,6 +16,9 @@ import { initCanvas, onResize } from './render/canvas.js';
 import { render } from './render/index.js';
 import { attachAudio } from './fx/audio.js';
 import { attachJuice, tickJuice } from './fx/juice.js';
+import { getSetting, setSetting, resetSettings } from './core/settings.js';
+import { openSettings, closeSettings } from './ui/settings.js';
+import { toggleFullscreen } from './ui/menus.js';
 import { triggerOD, odPath, OVERDRIVES } from './sim/overdrive.js';
 import { G, grid } from './sim/state.js';
 import { newGame, step } from './sim/game.js';
@@ -74,7 +77,7 @@ const canvas = initCanvas($('c'));
 initOptions();
 attachAudio();
 attachJuice();
-initMenus(toggleAuto, setTouchUI);
+initMenus();
 initMeta();
 initInput(canvas);
 newGame(chassisId);
@@ -87,6 +90,7 @@ if (location.hash.indexOf('debug') >= 0) {
     input, opt, view, grid, PATHS, MUTS, CHASSIS, NODE, ENEMY, STEP, effectIds,
     step, tick, render: () => render(G, 1, ui.state === 'play'), newGame,
     gainXp, startWave, hurtPlayer, spawnEnemy, spawnShot, dropPickup, applyRecalc, buildInfo,
+    getSetting, setSetting, resetSettings, openSettings, closeSettings, toggleFullscreen,
     triggerOD, odPath, OVERDRIVES, chooseSectorMod, pickSectorMod, openModPicker, startDaily, utcDate, dailySeed, dailyChassis, meta, checkUnlocks,
     startGame, pauseGame, resumeGame, toMenu, openUpgrades, pickMutation, buyNode: buyNodeUI, setChassis, el
   };

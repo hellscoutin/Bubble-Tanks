@@ -21,6 +21,8 @@ paths, with evolutions, mutations, fusions and eight chassis. Plays with mouse a
 - **Waves:** formations (stream, pincer, encircle), a build-up / steady / mini-boss / peak / guardian curve in
   each sector, and gentle adaptive pacing. Enemies lead their shots as waves climb, swarmers surround, only a few
   telegraphed attacks wind up at once, and elites sidestep shots.
+- **Settings:** one screen (start menu, pause menu, or O) with tabs for gameplay, controls, audio, feedback,
+  display and progress; saved in the browser, with per-section and full reset.
 - **Feel:** squash and wobble on impacts, trauma-based screen shake with a directional kick (FULL / LOW / OFF;
   reduced motion starts on LOW), damage-direction arcs, off-screen attack warnings, stereo-panned sound with
   combo pitch and a low-integrity heartbeat, vibration on Android, and a fullscreen + landscape option.
@@ -48,7 +50,7 @@ source change.
 ```
 src/
   main.js        browser entry: wiring and the fixed-timestep loop
-  core/          math, seeded RNG, event bus, pools, spatial grid, input/view state, storage
+  core/          math, seeded RNG, event bus, pools, spatial grid, input/view state, storage, settings schema
   data/          stats, upgrade paths, mutations, chassis, constants (declarative)
   sim/           the simulation; runs in Node with no DOM
     enemies/     one file per enemy archetype (stats, AI, drawing, telegraph, on-death)

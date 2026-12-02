@@ -2,6 +2,7 @@
 import { load, store } from '../core/storage.js';
 import { on } from '../core/events.js';
 import { newProgress, evaluate, isUnlocked } from '../meta/unlocks.js';
+import { getSetting, setSetting } from '../core/settings.js';
 import { G } from '../sim/state.js';
 import { mutCount } from '../sim/progression.js';
 import { addText, sound } from '../sim/fx.js';
@@ -17,8 +18,9 @@ function loadProg() {
 export const meta = { prog: loadProg(), base: null, guardians: 0, fresh: [] };
 function save() { store('ff_prog', JSON.stringify(meta.prog)); }
 
-export function unlockAll() { return load('ff_unlockall') === '1'; }
-export function setUnlockAll(v) { store('ff_unlockall', v ? '1' : '0'); }
+export function unlockAll() { return getSetting('unlockAll'); }
+export function setUnlockAll(v) { setSetting('unlockAll', !!v); }
+export function resetProgress() { meta.prog = newProgress(); save(); }
 export function chassisOpen(id) { return isUnlocked(meta.prog, id, unlockAll()); }
 
 export function startRunMeta() {
