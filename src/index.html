@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#06141f">
+<title>Fizz Frontier</title>
+<!-- Built file: edit src/ and run `npm run build`. -->
+<style>
+/*@STYLES*/
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="safe" aria-hidden="true"></div>
+
+<div id="hud" class="hidden">
+  <div id="hudL">
+    <div class="lbl" id="waveLbl">SECTOR 1 · WAVE 1</div>
+    <div class="bar thin"><i id="waveFill"></i></div>
+    <div class="bar"><i id="hpFill"></i><i id="shFill"></i><span id="hpTxt">100 / 100</span></div>
+    <div class="bar mid"><i id="xpFill"></i></div>
+    <div id="build"><span id="buildName">SCOUT MK I</span><span class="lbl" id="lvlLbl">LV 1</span></div>
+    <div id="build2"></div>
+  </div>
+  <div id="hudR">
+    <button class="hbtn" id="btnUp" aria-label="Upgrades"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/></svg><span id="upBadge">0</span></button>
+    <button class="hbtn" id="btnMute" aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10H4z"/><path id="sndWave" d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg></button>
+    <button class="hbtn" id="btnPause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
+  </div>
+</div>
+
+<div id="touchBtns" class="hidden">
+  <button class="tbtn small" id="btnAuto">AUTO</button>
+  <button class="tbtn" id="btnDash">DASH</button>
+</div>
+
+<div class="ov show" id="ovStart">
+  <div class="panel mid">
+    <h1>FIZZ FRONTIER</h1>
+    <div class="sub">Pop hostiles, drink their energy and evolve your craft. 8 chassis · 8 upgrade paths · 16 evolutions · 21 mutations.</div>
+    <div class="secT">CHOOSE YOUR CHASSIS</div>
+    <div id="chassisGrid"></div>
+    <button class="btn" id="btnPlay" style="margin-top:12px">DIVE IN</button>
+    <div class="keys">
+      <div id="keysDesk"><b>DESKTOP</b><kbd>WASD</kbd> move · mouse aim · click fire · <kbd>Space</kbd> dash<br><kbd>E</kbd> upgrades · <kbd>1</kbd>–<kbd>8</kbd> path tabs · <kbd>F</kbd> auto-fire · <kbd>P</kbd> pause · <kbd>M</kbd> mute</div>
+      <div><b>TOUCH</b>Left thumb: move stick · Right thumb: aim &amp; fire<br>AUTO aims and fires for you · DASH, or a quick tap on the right side, to dodge</div>
+    </div>
+    <div class="sub" id="bestLine" style="margin:4px 0 0"></div>
+  </div>
+</div>
+
+<div class="ov" id="ovPause">
+  <div class="panel">
+    <h2>PAUSED</h2>
+    <div class="opts">
+      <button class="opt" id="optSound">Sound</button>
+      <button class="opt" id="optTouch">Touch controls</button>
+      <button class="opt" id="optAuto">Auto-fire</button>
+      <button class="opt" id="optAutoUp">Open upgrades on level-up</button>
+      <button class="opt" id="optVibrate">Vibration</button>
+    </div>
+    <button class="btn" id="btnResume">RESUME</button>
+    <button class="btn alt" id="btnUpFromPause">UPGRADES</button>
+    <button class="btn alt" id="btnRestartP">RESTART</button>
+    <button class="btn alt" id="btnMenuP">MENU</button>
+  </div>
+</div>
+
+<div class="ov" id="ovUp">
+  <div class="panel wide">
+    <div id="upHead"><h2>EVOLVE</h2><div id="upPts">0 POINTS</div></div>
+    <div id="upTabs"></div>
+    <div id="upBody">
+      <div id="upNodes"></div>
+      <div id="upSide"></div>
+    </div>
+    <div id="upFoot">
+      <div class="sub">Each tier costs 1 point. Deeper nodes unlock as you invest in a path; at 6 points pick one of two evolutions.</div>
+      <button class="btn" id="btnUpClose">RESUME</button>
+    </div>
+  </div>
+</div>
+
+<div class="ov" id="ovMut">
+  <div class="panel mid">
+    <h2 style="color:#ffe27a">MUTATION</h2>
+    <div class="sub" style="margin-bottom:0">Choose one. Mutations last for the rest of this run. Keys <kbd>1</kbd>–<kbd>3</kbd>.</div>
+    <div id="mutGrid"></div>
+    <button class="btn alt" id="btnMutSkip">SKIP · +1 UPGRADE POINT</button>
+  </div>
+</div>
+
+<div class="ov" id="ovOver">
+  <div class="panel">
+    <h2>BUBBLE BURST</h2>
+    <div class="sub" id="overSub"></div>
+    <div class="stats">
+      <div>SCORE<b id="stScore">0</b></div>
+      <div>WAVE<b id="stWave">1</b></div>
+      <div>LEVEL<b id="stLevel">1</b></div>
+      <div>POPS<b id="stKills">0</b></div>
+    </div>
+    <button class="btn" id="btnRestart">DIVE AGAIN</button>
+    <button class="btn alt" id="btnMenu">CHANGE CHASSIS</button>
+  </div>
+</div>
+
+<script>
+/*@BUNDLE*/
+</script>
+</body>
+</html>

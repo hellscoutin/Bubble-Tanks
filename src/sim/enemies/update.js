@@ -1,0 +1,136 @@
+// Spawning and the per-step enemy loop shared by every archetype: statuses, lure targeting, the type's AI,
+// movement, the arena wall, contact with the player and soft separation.
+import { ENEMY } from './registry.js';
+import { G, grid, newId, pushBuf, popBuf, rebuildGrid } from '../state.js';
+import { waveScale } from '../scale.js';
+import { playerHit, hurtPlayer } from '../combat.js';
+import { addPart } from '../fx.js';
+import { rand } from '../../core/rng.js';
+import { crand, segDist2, TAU } from '../../core/math.js';
+import { ARENA_R } from '../../data/constants.js';
+
+export function spawnEnemy(type, x, y, elite) {
+  const d = ENEMY[type], sc = waveScale(Math.max(1, G.wave));
+  const e = {
+    id: newId(), type, x, y, px: x, py: y, vx: 0, vy: 0,
+    r: d.r, hp: d.hp * sc.hp, spd: d.spd * sc.spd * rand(0.92, 1.08), touch: d.touch * sc.dmg, xp: d.xp, mass: d.mass,
+    fill: d.fill, line: d.line, elite: !!elite, dead: false, inside: false,
+    flash: 0, hitCd: 0, orbCd: 0, t: rand(0, 6), side: rand(0, 1) < 0.5 ? -1 : 1,
+    st: 'move', stT: rand(1.2, 2.6), dir: 0, seq: 0, ring2: 0, bob: rand(0, TAU),
+    slowT: 0, slowAmt: 0, poisT: 0, poisDps: 0, frozT: 0, dotAcc: 0, fxAcc: 0, maxHp: 0, born: G.time
+  };
+  if (elite) { e.r *= 1.35; e.hp *= 3; e.touch *= 1.4; e.xp *= 3; e.mass *= 1.8; }
+  if (d.init) d.init(e);
+  e.hp *= G.player.s.enemyHp;
+  e.maxHp = e.hp;
+  G.enemies.push(e);
+  grid.insert(e);       // visible to queries for the rest of this step
+  return e;
+}
+
+const C = { dt: 0, d: 0, nx: 0, ny: 0, dx: 0, dy: 0, sm: 1, onLure: false, sc: null };
+
+export function updateEnemies(dt) {
+  const es = G.enemies, p = G.player, s = p.s, sc = waveScale(Math.max(1, G.wave));
+  const lure = G.lure && !G.lure.dead ? G.lure : null;
+  const n = es.length;
+  C.dt = dt; C.sc = sc;
+  for (let i = 0; i < n; i++) {
+    const e = es[i];
+    if (e.dead) continue;
+    e.t += dt; e.flash -= dt; e.hitCd -= dt; e.orbCd -= dt;
+    const T = ENEMY[e.type];
+
+    // status effects
+    let sm = 1;
+    if (e.frozT > 0) { e.frozT -= dt; sm = 0; }
+    else if (e.slowT > 0) { e.slowT -= dt; sm = 1 - e.slowAmt; }
+    if (e.poisT > 0) {
+      e.poisT -= dt;
+      if (Math.random() < dt * 5) addPart(e.x + crand(-e.r, e.r) * 0.6, e.y + crand(-e.r, e.r) * 0.6, 0, -30, 0.5, crand(2, 3.5), '#9dff6a', 'bub');
+      playerHit(e, e.poisDps * dt, 0, 0, 'dot');
+      if (e.dead) continue;
+    }
+
+    // pick a target: the lure bubble draws nearby enemies away from the player
+    let tx = p.x, ty = p.y, onLure = false;
+    if (lure) {
+      const ld = Math.hypot(lure.x - e.x, lure.y - e.y);
+      if (ld < 420 && ld < Math.hypot(p.x - e.x, p.y - e.y) * 1.3) {
+        tx = lure.x; ty = lure.y; onLure = true;
+        if (ld < e.r + 18) lure.hp -= e.touch * dt * 2;
+      }
+    }
+    let dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1;
+    C.dx = dx; C.dy = dy; C.d = d; C.nx = dx / d; C.ny = dy / d; C.sm = sm; C.onLure = onLure;
+
+    if (e.frozT <= 0) T.update(e, C);
+
+    e.x += e.vx * dt * sm; e.y += e.vy * dt * sm;
+
+    // the arena wall: an enemy that has entered stays in; one still outside is steered in, so a shooter
+    // holding its range can't circle outside the wall while the player hugs it
+    const cd = Math.hypot(e.x, e.y);
+    if (!e.inside) {
+      if (cd < ARENA_R - e.r - 4) e.inside = true;
+      else if (sm > 0 && cd > 1) {
+        const ux = e.x / cd, uy = e.y / cd, want = -0.5 * e.spd, vr = e.vx * ux + e.vy * uy;
+        if (vr > want) { const k = (vr - want) * Math.min(1, 6 * dt); e.vx -= ux * k; e.vy -= uy * k; }
+      }
+    } else if (cd > ARENA_R - e.r) { const f = (ARENA_R - e.r) / cd; e.x *= f; e.y *= f; }
+
+    // contact with player
+    if (!G.dead) {
+      dx = p.x - e.x; dy = p.y - e.y; d = Math.hypot(dx, dy) || 1;
+      const rr = e.r + p.r;
+      if (d >= rr && p.dashMove && e.hitCd <= 0 && segDist2(p.px, p.py, p.x - p.px, p.y - p.py, e.x, e.y) < rr * rr) {
+        // a dash step can be longer than a small enemy, so test the swept path: rams can't skip mites
+        const sd = s.ramDmg * 2 + s.dashDmg;
+        e.hitCd = 0.8;
+        if (sd > 0) { playerHit(e, sd, p.dashX * 300, p.dashY * 300, 'ram'); e.hitCd = 0.3; }
+      }
+      if (d < rr) {
+        const nx = dx / d, ny = dy / d;
+        const ov = rr - d, share = e.mass / (e.mass + 1.5);
+        e.x -= nx * ov * (1 - share); e.y -= ny * ov * (1 - share);
+        if (p.dashT <= 0) { p.x += nx * ov * share * s.knockTaken; p.y += ny * ov * share * s.knockTaken; }
+        if (e.hitCd <= 0) {
+          e.hitCd = 0.8;
+          if (p.dashT > 0 || p.dashMove) {
+            const dd = s.ramDmg * 2 + s.dashDmg;
+            if (dd > 0) { playerHit(e, dd, -nx * 300, -ny * 300, 'ram'); e.hitCd = 0.3; }
+          } else if (e.frozT <= 0) {
+            const lunging = T.lunging ? T.lunging(e) : false;
+            if (hurtPlayer(e.touch * (lunging ? 2 : 1) * s.contact)) {
+              const kb = Math.min(520, 150 + e.mass * 60) * (lunging ? 1.4 : 1) * s.knockTaken;
+              p.vx += nx * kb; p.vy += ny * kb;
+            }
+            if (s.ramDmg > 0) playerHit(e, s.ramDmg, -nx * 260, -ny * 260, 'ram');
+            else { e.vx -= nx * 120 / e.mass; e.vy -= ny * 120 / e.mass; }
+          }
+        }
+      }
+    }
+  }
+
+  // soft separation so groups stay readable; the grid limits each enemy to its neighbours
+  rebuildGrid();
+  for (let i = 0; i < es.length; i++) {
+    const e = es[i];
+    if (e.dead) continue;
+    const c = grid.query(e.x, e.y, e.r, pushBuf(), 0);
+    for (let j = 0; j < c.length; j++) {
+      const o = c[j];
+      if (o.dead || o.id <= e.id) continue;   // each pair once
+      const dx = o.x - e.x, dy = o.y - e.y, min = e.r + o.r;
+      if (dx > min || dx < -min || dy > min || dy < -min) continue;
+      const d = Math.hypot(dx, dy);
+      if (d < min && d > 0.001) {
+        const push = (min - d) * 0.5, tm = e.mass + o.mass, nx = dx / d, ny = dy / d;
+        e.x -= nx * push * (o.mass / tm) * 1.2; e.y -= ny * push * (o.mass / tm) * 1.2;
+        o.x += nx * push * (e.mass / tm) * 1.2; o.y += ny * push * (e.mass / tm) * 1.2;
+      }
+    }
+    popBuf();
+  }
+}

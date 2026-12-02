@@ -1,0 +1,85 @@
+// Browser entry point: wires the modules together and runs the main loop.
+//
+// The simulation advances in fixed 1/120 s steps from an accumulator, so physics, fire rates and AI behave
+// the same at any display rate; rendering interpolates between steps. Hit-stop pauses the accumulator and
+// guardian slow-motion feeds it at 35%. Both run on real time.
+import { initDom, el, ui, $ } from './ui/dom.js';
+import { updateHud, markHudLayout } from './ui/hud.js';
+import { initMenus, refreshOptions, chassisId, startGame, pauseGame, resumeGame, toMenu, openUpgrades, pickMutation,
+  buyNodeUI, setChassis } from './ui/menus.js';
+import { initInput, initOptions, toggleAuto, setTouchUI } from './ui/input.js';
+import { initCanvas, onResize } from './render/canvas.js';
+import { render } from './render/index.js';
+import { attachAudio } from './fx/audio.js';
+import { attachJuice } from './fx/juice.js';
+import { G, grid } from './sim/state.js';
+import { newGame, step } from './sim/game.js';
+import { applyRecalc, buildInfo } from './sim/progression.js';
+import { gainXp, hurtPlayer, spawnShot, dropPickup } from './sim/combat.js';
+import { spawnEnemy } from './sim/enemies/update.js';
+import { ENEMY } from './sim/enemies/registry.js';
+import { startWave } from './sim/waves.js';
+import { effectIds } from './sim/hooks.js';
+import { PATHS, NODE } from './data/paths.js';
+import { MUTS } from './data/mutations.js';
+import { CHASSIS } from './data/chassis.js';
+import { STEP, MAX_STEPS } from './data/constants.js';
+import { input, opt } from './core/input.js';
+import { view } from './core/view.js';
+
+let lastT = 0, acc = 0;
+
+export function tick(dt) {
+  if (ui.state === 'play') {
+    G.hitStopCd = Math.max(0, G.hitStopCd - dt);
+    if (G.hitStop > 0) G.hitStop -= dt;
+    else {
+      let sdt = dt;
+      if (G.slowT > 0) { G.slowT -= dt; sdt = dt * 0.35; }
+      acc += sdt;
+      let n = 0;
+      // a step can open a menu (level-up, mutation, game over): stop stepping as soon as play ends
+      while (acc >= STEP && n < MAX_STEPS && ui.state === 'play') { step(STEP); acc -= STEP; n++; }
+      if (n >= MAX_STEPS && acc > STEP) acc = STEP;  // drop a backlog rather than spiral
+    }
+    render(G, Math.min(1, acc / STEP), ui.state === 'play');
+    ui.renderDirty = false;
+  } else if (ui.renderDirty) { // menus: the scene behind the overlay is static, so draw it once
+    render(G, Math.min(1, acc / STEP), false);
+    ui.renderDirty = false;
+  }
+  if (ui.state !== 'menu') updateHud();
+}
+
+function frame(t) {
+  requestAnimationFrame(frame);
+  let dt = lastT ? (t - lastT) / 1000 : 0;
+  lastT = t;
+  if (ui.resetClock) { ui.resetClock = false; dt = 0; }
+  if (!(dt > 0)) dt = 0;
+  if (dt > 0.05) dt = 0.05;           // clamp so tab switches and hitches never become a burst of steps
+  tick(dt);
+}
+
+initDom();
+onResize(() => { ui.renderDirty = true; markHudLayout(); });
+const canvas = initCanvas($('c'));
+initOptions();
+attachAudio();
+attachJuice();
+initMenus(toggleAuto, setTouchUI);
+initInput(canvas);
+newGame(chassisId);
+G.banner = null;
+refreshOptions();
+
+if (location.hash.indexOf('debug') >= 0) {
+  window.__ff = {
+    get G() { return G; }, get state() { return ui.state; }, get renderDirty() { return ui.renderDirty; },
+    input, opt, view, grid, PATHS, MUTS, CHASSIS, NODE, ENEMY, STEP, effectIds,
+    step, tick, render: () => render(G, 1, ui.state === 'play'), newGame,
+    gainXp, startWave, hurtPlayer, spawnEnemy, spawnShot, dropPickup, applyRecalc, buildInfo,
+    startGame, pauseGame, resumeGame, toMenu, openUpgrades, pickMutation, buyNode: buyNodeUI, setChassis, el
+  };
+}
+requestAnimationFrame(frame);
