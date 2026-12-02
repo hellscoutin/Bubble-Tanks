@@ -88,7 +88,7 @@ check('reset all restores every default (device defaults included) and saves', (
   S.setSetting('shake', 0); S.setSetting('touch', 'off'); S.setSetting('unlockAll', true);
   S.resetSettings();
   const rec = JSON.parse(mem.get(S.SETTINGS_KEY));
-  return [S.getSetting('shake') === 0.4 && S.getSetting('touch') === 'auto' && rec.unlockAll === false && S.SETTINGS.every(s => s.type === 'action' || S.isDefault(s.id)), ''];
+  return [S.getSetting('shake') === 0.4 && S.getSetting('touch') === 'auto' && rec.unlockAll === false && S.SETTINGS.every(s => !S.isStored(s) || S.isDefault(s.id)), ''];
 });
 check('changing a setting announces it once; setting the same value again is quiet', () => {
   S.initSettings({});
