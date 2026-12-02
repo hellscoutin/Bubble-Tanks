@@ -21,6 +21,8 @@
     touch-action: none; overscroll-behavior: none;
   }
   canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  #safe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none;
+          padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 
   /* ---------- HUD ---------- */
   #hud {
@@ -180,6 +182,7 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="safe" aria-hidden="true"></div>
 
 <div id="hud" class="hidden">
   <div id="hudL">
@@ -211,7 +214,7 @@
     <button class="btn" id="btnPlay" style="margin-top:12px">DIVE IN</button>
     <div class="keys">
       <div id="keysDesk"><b>DESKTOP</b><kbd>WASD</kbd> move · mouse aim · click fire · <kbd>Space</kbd> dash<br><kbd>E</kbd> upgrades · <kbd>1</kbd>–<kbd>8</kbd> path tabs · <kbd>F</kbd> auto-fire · <kbd>P</kbd> pause · <kbd>M</kbd> mute</div>
-      <div><b>TOUCH</b>Left thumb: move stick · Right thumb: aim &amp; fire<br>AUTO aims and fires for you · DASH to dodge</div>
+      <div><b>TOUCH</b>Left thumb: move stick · Right thumb: aim &amp; fire<br>AUTO aims and fires for you · DASH, or a quick tap on the right side, to dodge</div>
     </div>
     <div class="sub" id="bestLine" style="margin:4px 0 0"></div>
   </div>
@@ -284,6 +287,15 @@ function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 function rand(a, b) { return a + Math.random() * (b - a); }
 function randi(a, b) { return Math.floor(rand(a, b + 1)); }
 function lerp(a, b, t) { return a + (b - a) * t; }
+// Closest approach of segment (ax,ay)->(ax+mx,ay+my) to point (cx,cy): sets SEG.t (0..1) and returns squared distance.
+var SEG = { t: 0 };
+function segDist2(ax, ay, mx, my, cx, cy) {
+  var ml = mx * mx + my * my, t = ml > 0 ? ((cx - ax) * mx + (cy - ay) * my) / ml : 0;
+  t = t < 0 ? 0 : (t > 1 ? 1 : t);
+  SEG.t = t;
+  var qx = ax + mx * t - cx, qy = ay + my * t - cy;
+  return qx * qx + qy * qy;
+}
 function angDiff(a, b) { var d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; }
 function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 function $(id) { return document.getElementById(id); }
@@ -297,14 +309,26 @@ var canvas = $('c');
 var ctx = canvas.getContext('2d');
 var W = 800, H = 600, DPR = 1, VS = 1; // CSS px size, device ratio, view (zoom) scale
 var cam = { x: 0, y: 0 };
+var SAFE = { t: 0, r: 0, b: 0, l: 0 }; // device safe-area insets (notch, home indicator), CSS px
+var renderDirty = true;                // outside play the scene is only redrawn when something changed
 
+function readSafeArea() {
+  var n = $('safe');
+  if (!n || !window.getComputedStyle) return;
+  var cs = getComputedStyle(n);
+  SAFE.t = parseFloat(cs.paddingTop) || 0; SAFE.r = parseFloat(cs.paddingRight) || 0;
+  SAFE.b = parseFloat(cs.paddingBottom) || 0; SAFE.l = parseFloat(cs.paddingLeft) || 0;
+}
 function resize() {
   W = Math.max(1, window.innerWidth);
   H = Math.max(1, window.innerHeight);
-  DPR = clamp(window.devicePixelRatio || 1, 1, 3);
+  DPR = clamp(window.devicePixelRatio || 1, 1, 2); // above 2x the fill cost outweighs the sharpness on phones
   canvas.width = Math.round(W * DPR);
   canvas.height = Math.round(H * DPR);
   VS = clamp(Math.min(W, H) / 640, 0.6, 1.15);
+  readSafeArea();
+  renderDirty = true;
+  hudBottomDirty = true;
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', function () { setTimeout(resize, 120); });
@@ -327,7 +351,13 @@ function initAudio() {
       Snd.ac = new AC();
       Snd.master = Snd.ac.createGain();
       Snd.master.gain.value = Snd.muted ? 0 : 0.5;
-      Snd.master.connect(Snd.ac.destination);
+      // a limiter-style compressor keeps chain reactions from stacking into clipping
+      var comp = Snd.ac.createDynamicsCompressor ? Snd.ac.createDynamicsCompressor() : null;
+      if (comp) {
+        comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 12;
+        comp.attack.value = 0.003; comp.release.value = 0.18;
+        Snd.master.connect(comp); comp.connect(Snd.ac.destination);
+      } else Snd.master.connect(Snd.ac.destination);
       var len = Math.floor(Snd.ac.sampleRate * 0.5);
       Snd.noiseBuf = Snd.ac.createBuffer(1, len, Snd.ac.sampleRate);
       var d = Snd.noiseBuf.getChannelData(0);
@@ -363,7 +393,7 @@ function noise(dur, vol, freq, delay) {
   s.start(t); s.stop(t + dur + 0.03);
 }
 var SFX_GAP = { shoot: 55, hit: 45, pop: 40, pick: 45, boom: 90, hurt: 120, eshoot: 90, zap: 70, freeze: 90, mine: 160 };
-function sfx(name) {
+function sfx(name, size) {
   if (!Snd.ac || Snd.muted || Snd.ac.state !== 'running') return;
   var now = performance.now();
   if (now - (Snd.last[name] || 0) < (SFX_GAP[name] || 30)) return;
@@ -373,7 +403,10 @@ function sfx(name) {
       case 'shoot': tone('triangle', rand(560, 640), 260, 0.07, 0.10); break;
       case 'eshoot': tone('square', 300, 150, 0.10, 0.05); break;
       case 'hit': tone('sine', rand(300, 380), 180, 0.05, 0.10); break;
-      case 'pop': tone('sine', rand(420, 620), 1100, 0.07, 0.16); noise(0.05, 0.10, 3200); break;
+      case 'pop': { // small bubbles pop high, big ones low
+        var pf = clamp(980 - (size || 14) * 16, 300, 860) * rand(0.92, 1.08);
+        tone('sine', pf, pf * 1.9, 0.07, 0.16); noise(0.05, 0.10, clamp(pf * 4, 1400, 3600)); break;
+      }
       case 'pick': tone('sine', rand(900, 1200), 1700, 0.06, 0.06); break;
       case 'boom': noise(0.32, 0.40, 900); tone('sine', 130, 40, 0.30, 0.35); break;
       case 'bigboom': noise(0.8, 0.55, 1200); tone('sine', 110, 28, 0.75, 0.5); break;
@@ -567,12 +600,22 @@ var state = 'menu';            // menu | play | paused | upgrade | mutate | over
 var G = null;                  // all per-run data lives here and is rebuilt on restart
 var nextId = 1;
 var best = parseInt(load('ff_best') || '0', 10) || 0;
-var hasTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
-var opt = { touchUI: hasTouch, auto: hasTouch, autoUp: load('ff_autoup') !== '0' };
+// A touchscreen laptop reports touch points but is driven by a mouse, so default from the primary pointer
+// and switch live (see the window pointerdown listener) unless the player has set the option themselves.
+function mq(q) { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } }
+var hasTouch = window.matchMedia ? mq('(pointer: coarse)') : (('ontouchstart' in window) || navigator.maxTouchPoints > 0);
+var savedTouch = load('ff_touch'), savedAuto = load('ff_auto');
+var opt = {
+  touchUI: savedTouch !== null ? savedTouch === '1' : hasTouch,
+  auto: savedAuto !== null ? savedAuto === '1' : hasTouch,
+  autoUp: load('ff_autoup') !== '0'
+};
 var input = {
-  keys: {}, mouseX: W / 2, mouseY: H / 2, mouseDown: false, last: hasTouch ? 'touch' : 'mouse',
+  keys: {}, mouseX: W / 2, mouseY: H / 2, mouseDown: false, last: opt.touchUI ? 'touch' : 'mouse',
   move: null, aim: null, dashQueued: false
 };
+var MOVE_DZ = 0.12;     // move-stick deadzone, fraction of stick travel
+var TAP_MS = 180, TAP_PX = 14; // a quick, still tap on the aim side is a dash
 function resetInput() {
   input.keys = {}; input.mouseDown = false; input.move = null; input.aim = null; input.dashQueued = false;
 }
@@ -594,7 +637,8 @@ function newPlayer(ch) {
     seekCd: 1, novaCd: 3, orbitA: 0, recoil: 0, trailT: 0, firing: false,
     shotCount: 0, echoT: 0, blood: 0, bloodT: 0, spineCd: 0, nhCd: 0, phoenixReady: false, midasCount: 0,
     mineT: 1, siegeT: 2, stormT: 1, fieldT: 0, lureT: 3, haloT: 1, burnT: 0, vampBudget: 10,
-    slipOn: false, adrenOn: false, dynD: 1, dynR: 1, s: {}
+    slipOn: false, adrenOn: false, dynD: 1, dynR: 1, s: {},
+    mercy: 0, px: 0, py: 0, dashMove: false, ghostAcc: 0, stormAcc: 0
   };
   recalc(p);
   p.hp = p.s.maxHp; p.charges = p.s.dashMax; p.shield = p.s.maxShield;
@@ -749,7 +793,8 @@ function newGame() {
   G = {
     time: 0, wave: 0, sector: 1, waveState: 'inter', interT: 1.2, queue: [], spawnT: 0, waveTotal: 1,
     enemies: [], bullets: [], ebullets: [], pickups: [], parts: [], texts: [], allies: [], hazards: [], lure: null,
-    score: 0, kills: 0, shake: 0, flash: 0, banner: null, boss: null,
+    score: 0, kills: 0, shake: 0, shx: 0, shy: 0, flash: 0, banner: null, boss: null,
+    hitStop: 0, hitStopCd: 0, hitStopLast: 0, slowT: 0,
     dead: false, deadT: 0, player: newPlayer(ch), build: null,
     pendingMut: ch.mut ? 1 : 0, menuT: ch.mut ? 0.9 : 0, upWanted: false
   };
@@ -775,6 +820,7 @@ function startWave(w) {
   G.wave = w;
   G.sector = Math.floor((w - 1) / 5) + 1;
   G.queue = [];
+  for (var i0 = 0; i0 < G.pickups.length; i0++) G.pickups[i0].vac = false; // the clear-up pull ends with the break
   var isBoss = (w % 5 === 0);
   var budget = 4 + w * 3.4 + G.sector * 1.5;
   if (isBoss) budget *= 0.55;
@@ -811,7 +857,7 @@ function spawnEnemy(type, x, y, elite) {
     fill: d.fill, line: d.line, elite: !!elite, dead: false, inside: false,
     flash: 0, hitCd: 0, orbCd: 0, t: rand(0, 6), side: Math.random() < 0.5 ? -1 : 1,
     st: 'move', stT: rand(1.2, 2.6), dir: 0, seq: 0, ring2: 0, bob: rand(0, TAU),
-    slowT: 0, slowAmt: 0, poisT: 0, poisDps: 0, frozT: 0, dotAcc: 0
+    slowT: 0, slowAmt: 0, poisT: 0, poisDps: 0, frozT: 0, dotAcc: 0, fxAcc: 0
   };
   if (elite) { e.r *= 1.35; e.hp *= 3; e.touch *= 1.4; e.xp *= 3; e.mass *= 1.8; }
   if (type === 'boss') { e.hp = d.hp * (1 + 0.8 * (G.sector - 1)) * (1 + 0.04 * G.wave); e.stT = 2; G.boss = e; }
@@ -860,15 +906,35 @@ function updateWave(dt) {
     }
     setBanner('WAVE ' + G.wave + ' CLEARED', sub);
     sfx('wave');
+    for (var vi = 0; vi < G.pickups.length; vi++) G.pickups[vi].vac = 1e-3; // pull in leftovers (repair orbs only if hurt)
   }
 }
 
 /* =========================================================
    Effects
    ========================================================= */
+// Cosmetic dots, bubbles and ghosts give way first; rings and bolts carry feedback (level-up, freeze, arcs)
+// so they keep a reserve above the soft cap.
+var PART_SOFT = 440, PART_HARD = 600;
 function addPart(x, y, vx, vy, life, r, color, kind) {
-  if (G.parts.length > 440) return;
-  G.parts.push({ x: x, y: y, vx: vx, vy: vy, life: life, max: life, r: r, color: color, kind: kind || 'dot' });
+  kind = kind || 'dot';
+  var n = G.parts.length;
+  if (n >= PART_HARD || (n >= PART_SOFT && kind !== 'ring' && kind !== 'bolt')) return;
+  G.parts.push({ x: x, y: y, vx: vx, vy: vy, life: life, max: life, r: r, color: color, kind: kind, seed: Math.random() });
+}
+// Frame-rate independent emission: returns how many particles to emit this step at `rate` per second.
+function emitCount(obj, key, rate, dt) {
+  var a = (obj[key] || 0) + rate * dt, n = Math.floor(a);
+  obj[key] = a - n;
+  return n;
+}
+// Small stops are rate limited so fast builds don't stutter, but a bigger stop (an elite popping right after
+// the crit that hit it) always gets through.
+function hitStop(sec, cd) {
+  if (G.hitStopCd > 0 && sec < 0.1 && sec <= G.hitStopLast) return;
+  G.hitStop = Math.max(G.hitStop, sec);
+  G.hitStopCd = cd || 0.3;
+  G.hitStopLast = sec;
 }
 function burst(x, y, color, n, speed, size) {
   for (var i = 0; i < n; i++) {
@@ -914,6 +980,7 @@ function damageEnemy(e, dmg, kx, ky, crit) {
   var km = e.frozT > 0 ? 0.3 : 1;
   e.vx += kx / e.mass * km; e.vy += ky / e.mass * km;
   var n = String(Math.max(1, Math.round(dmg)));
+  if (crit && (e.elite || e.type === 'boss')) hitStop(0.04, 0.35);
   if (crit) addText(e.x, e.y - e.r - 6, n + '!', '#ffe27a', 17);
   else addText(e.x, e.y - e.r - 4, n, dmg >= 25 ? '#fff3c4' : '#ffffff', dmg >= 25 ? 15 : 12);
   if (e.hp <= 0) killEnemy(e); else sfx('hit');
@@ -1010,13 +1077,19 @@ function killEnemy(e) {
     if (s.phoenix) p.phoenixReady = true;
     G.pendingMut++; G.menuT = Math.max(G.menuT, 1.3);
     setBanner('GUARDIAN POPPED', 'Sector ' + G.sector + ' secured · mutation incoming');
-  } else if (e.r > 30) { sfx('boom'); shake(6); } else sfx('pop');
+    hitStop(0.15, 0.5); G.slowT = 0.6;
+  } else {
+    if (e.r > 30) { sfx('boom'); shake(6); } else sfx('pop', e.r);
+    if (e.elite) hitStop(0.07, 0.35);
+  }
 }
 function dropPickup(kind, x, y, val, vx, vy) {
   if (kind === 'xp' && G.pickups.length > 260) { // fold surplus into an existing orb instead of growing forever
     for (var i = 0; i < G.pickups.length; i++) if (G.pickups[i].kind === 'xp') { G.pickups[i].val += val; return; }
   }
-  G.pickups.push({ kind: kind, x: x, y: y, vx: vx, vy: vy, val: val, t: rand(0, TAU), dead: false });
+  // repair orbs are ignored at full integrity, so they and prisms expire instead of piling up across waves
+  var life = kind === 'heal' ? 18 : kind === 'prism' ? 25 : Infinity;
+  G.pickups.push({ kind: kind, x: x, y: y, vx: vx, vy: vy, val: val, t: rand(0, TAU), life: life, vac: false, dead: false });
 }
 function explode(x, y, r, dmg, color, skipId) {
   ring(x, y, r, color || '#ffb347', 0.28);
@@ -1043,11 +1116,14 @@ function pulse(x, y, r, dmg, color) {
     if (Math.hypot(b.x - x, b.y - y) < r) { b.dead = true; burst(b.x, b.y, '#ffb0a0', 3, 80, 2); }
   }
 }
+var MERCY = 0.15;
 function hurtPlayer(dmg) {
   var p = G.player, s = p.s, i;
-  if (G.dead || p.invuln > 0) return false;
+  if (G.dead || p.invuln > 0 || p.mercy > 0) return false;
   dmg *= s.dmgTaken;
   p.shieldDelay = 3.2;
+  p.mercy = MERCY; // brief grace so a pack touching at once lands one hit, not fifteen
+  if (dmg >= 15) hitStop(0.05, 0.4);
   if (p.shield > 0) {
     var ab = Math.min(p.shield, dmg);
     p.shield -= ab; dmg -= ab;
@@ -1108,7 +1184,7 @@ function gainXp(v, raw) {
 function spawnShot(kind, x, y, a, speed, r, dmg, pierce, life, col, extra) {
   if (G.bullets.length > 520) return null;
   var b = { kind: kind, x: x, y: y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r, dmg: dmg, pierce: pierce, knock: 50,
-            cluster: 0, life: life, hit: [], dead: false, target: null, bounce: 0, surge: false, split: false, rail: false, col: col };
+            cluster: 0, life: life, hit: [], dead: false, target: null, bounce: 0, surge: false, split: false, rail: false, col: col, fxAcc: 0 };
   if (extra) for (var k in extra) b[k] = extra[k];
   G.bullets.push(b);
   return b;
@@ -1139,8 +1215,10 @@ function tryDash(ix, iy) {
   }
   sfx('dash');
 }
-function firePlayer(echo) {
-  var p = G.player, s = p.s, n = s.barrels, i, b;
+// `age` is how long ago (s) this volley was due; it advances the new shots so several volleys fired in one
+// step spread out along their path instead of stacking on the muzzle.
+function firePlayer(echo, age) {
+  var p = G.player, s = p.s, n = s.barrels, i, b, first = G.bullets.length;
   var ca = Math.cos(p.aim), sa = Math.sin(p.aim);
   p.shotCount++;
   var surge = s.surgeN > 0 && p.shotCount % s.surgeN === 0;
@@ -1157,6 +1235,9 @@ function firePlayer(echo) {
     { knock: s.knock, cluster: s.cluster, bounce: s.bounce });
   if (s.scatter) for (i = -1; i <= 1; i++) spawnShot('main', p.x + ca * (p.r + 8), p.y + sa * (p.r + 8), p.aim + i * 0.28 + rand(-0.06, 0.06),
     s.bspeed * 0.85, 4, s.power * 0.35, 0, 0.32, col, { knock: 30 });
+  if (age > 0) {
+    for (i = first; i < G.bullets.length; i++) { b = G.bullets[i]; b.x += b.vx * age; b.y += b.vy * age; b.life -= age; }
+  }
   if (!echo && s.echo && Math.random() < 0.25) p.echoT = 0.08;
   p.recoil = 1;
   sfx(surge ? 'zap' : 'shoot');
@@ -1168,7 +1249,10 @@ function updatePlayer(dt) {
   if (k.KeyD || k.ArrowRight) ix += 1;
   if (k.KeyW || k.ArrowUp) iy -= 1;
   if (k.KeyS || k.ArrowDown) iy += 1;
-  if (input.move) { ix += input.move.vx; iy += input.move.vy; }
+  if (input.move && input.move.mag > MOVE_DZ) { // radial deadzone, rescaled so full travel is still full speed
+    var mk = (input.move.mag - MOVE_DZ) / (1 - MOVE_DZ) / input.move.mag;
+    ix += input.move.vx * mk; iy += input.move.vy * mk;
+  }
   var il = Math.hypot(ix, iy);
   if (il > 1) { ix /= il; iy /= il; }
 
@@ -1201,10 +1285,11 @@ function updatePlayer(dt) {
   if (input.dashQueued) { input.dashQueued = false; tryDash(ix, iy); }
 
   // movement
+  p.px = p.x; p.py = p.y; p.dashMove = p.dashT > 0;
   if (p.dashT > 0) {
     p.dashT -= dt;
     p.vx = p.dashX * 760; p.vy = p.dashY * 760;
-    addPart(p.x, p.y, 0, 0, 0.22, p.r, '#bfeaff', 'ghost');
+    for (c = emitCount(p, 'ghostAcc', 60, dt); c > 0; c--) addPart(p.x, p.y, 0, 0, 0.22, p.r, '#bfeaff', 'ghost');
     if (s.burn) {
       p.burnT -= dt;
       if (p.burnT <= 0) { p.burnT = 0.03; addHazard({ kind: 'fire', x: p.x, y: p.y, r: 22 + 4 * s.burn, dmg: s.burnDps, life: 1.4, max: 1.4, t: 0 }); }
@@ -1232,7 +1317,9 @@ function updatePlayer(dt) {
     if (p.dashCd <= 0) { p.charges++; p.dashCd = p.charges < s.dashMax ? s.dashCd : 0; }
   } else p.dashCd = 0;
   p.invuln = Math.max(0, p.invuln - dt);
+  p.mercy = Math.max(0, p.mercy - dt);
   p.hurtFlash = Math.max(0, p.hurtFlash - dt);
+  if (s.storm) for (c = emitCount(p, 'stormAcc', 9, dt); c > 0; c--) addBolt(p.x, p.y, p.x + rand(-1, 1) * p.r * 1.6, p.y + rand(-1, 1) * p.r * 1.6, '#fff06a', 0.08);
   p.recoil = Math.max(0, p.recoil - dt * 9);
   p.spineCd -= dt; p.nhCd -= dt;
   p.vampBudget = Math.min(10, p.vampBudget + 10 * dt);
@@ -1242,10 +1329,15 @@ function updatePlayer(dt) {
   if (s.maxShield > 0 && p.shieldDelay <= 0) p.shield = Math.min(s.maxShield, p.shield + s.maxShield * 0.3 * dt);
 
   // main weapon
+  // The cooldown carries its overshoot into the next interval and may fire several volleys in one step,
+  // so the delivered rate matches the stat at any frame rate.
   p.fireCd -= dt;
-  if (firing && p.fireCd <= 0) { p.fireCd = 1 / (s.fireRate * p.dynR); firePlayer(false); }
-  if (p.fireCd < -0.1) p.fireCd = 0;
-  if (p.echoT > 0) { p.echoT -= dt; if (p.echoT <= 0) firePlayer(true); }
+  if (firing) {
+    var vol = 0, interval = 1 / (s.fireRate * p.dynR);
+    while (p.fireCd <= 0 && vol < 8) { firePlayer(false, Math.min(dt, -p.fireCd)); p.fireCd += interval; vol++; }
+    if (p.fireCd < 0) p.fireCd = 0;
+  } else if (p.fireCd < 0) p.fireCd = 0;
+  if (p.echoT > 0) { p.echoT -= dt; if (p.echoT <= 0) firePlayer(true, Math.min(dt, -p.echoT)); }
 
   // seekers
   if (s.seekN > 0) {
@@ -1397,7 +1489,7 @@ function updateAllies(dt) {
       if (t) {
         a.aim = Math.atan2(t.y - a.y, t.x - a.x);
         spawnShot('ally', a.x + Math.cos(a.aim) * 9, a.y + Math.sin(a.aim) * 9, a.aim, 600, 4, s.allyDmg * (turret ? 1.2 : 1), s.allyPierce, 1.0, '#ffb3a0', { knock: 30 });
-        a.cd = 1 / (s.allyRate * (turret ? 1.3 : 1));
+        a.cd = Math.max(0, a.cd + 1 / (s.allyRate * (turret ? 1.3 : 1))); // keep the overshoot, as the main gun does
       } else a.cd = 0.15;
     }
   }
@@ -1520,7 +1612,7 @@ function updateEnemies(dt) {
           } else if (e.st === 'lunge') {
             e.vx = Math.cos(e.dir) * 700; e.vy = Math.sin(e.dir) * 700;
             e.stT -= dt;
-            if (Math.random() < 0.6) addPart(e.x, e.y, 0, 0, 0.18, e.r, e.fill, 'ghost');
+            for (var gc = emitCount(e, 'fxAcc', 36, dt); gc > 0; gc--) addPart(e.x, e.y, 0, 0, 0.18, e.r, e.fill, 'ghost');
             if (e.stT <= 0) { e.st = 'rest'; e.stT = 0.7; }
           } else {
             steer(e, 0, 0, 0, dt, 5);
@@ -1546,6 +1638,12 @@ function updateEnemies(dt) {
     if (!G.dead) {
       dx = p.x - e.x; dy = p.y - e.y; d = Math.hypot(dx, dy) || 1;
       var rr = e.r + p.r;
+      if (d >= rr && p.dashMove && e.hitCd <= 0 && segDist2(p.px, p.py, p.x - p.px, p.y - p.py, e.x, e.y) < rr * rr) {
+        // a dash step can be longer than a small enemy, so test the swept path: rams can't skip mites
+        var sd = s.ramDmg * 2 + s.dashDmg;
+        e.hitCd = 0.8;
+        if (sd > 0) { playerHit(e, sd, p.dashX * 300, p.dashY * 300, 'ram'); e.hitCd = 0.3; }
+      }
       if (d < rr) {
         nx = dx / d; ny = dy / d;
         var ov = rr - d, share = e.mass / (e.mass + 1.5);
@@ -1553,7 +1651,7 @@ function updateEnemies(dt) {
         if (p.dashT <= 0) { p.x += nx * ov * share * s.knockTaken; p.y += ny * ov * share * s.knockTaken; }
         if (e.hitCd <= 0) {
           e.hitCd = 0.8;
-          if (p.dashT > 0) {
+          if (p.dashT > 0 || p.dashMove) {
             var dd = s.ramDmg * 2 + s.dashDmg;
             if (dd > 0) { playerHit(e, dd, -nx * 300, -ny * 300, 'ram'); e.hitCd = 0.3; }
           } else if (e.frozT <= 0) {
@@ -1626,7 +1724,7 @@ function updateBoss(e, dt, d, nx, ny, sc) {
   } else if (e.st === 'charge') {
     e.vx = Math.cos(e.dir) * 640; e.vy = Math.sin(e.dir) * 640;
     e.stT -= dt;
-    addPart(e.x, e.y, 0, 0, 0.2, e.r, e.fill, 'ghost');
+    for (i = emitCount(e, 'fxAcc', 60, dt); i > 0; i--) addPart(e.x, e.y, 0, 0, 0.2, e.r, e.fill, 'ghost');
     if (e.stT <= 0) { e.st = 'move'; e.stT = rage ? 1.4 : 2.2; shake(5); }
   }
 }
@@ -1642,7 +1740,7 @@ function bossRing(e, sc, offset) {
    Projectiles, pickups, particles
    ========================================================= */
 function updateBullets(dt) {
-  var bs = G.bullets, es = G.enemies, s = G.player.s, i, j, b, e, dx, dy, rr;
+  var bs = G.bullets, es = G.enemies, s = G.player.s, i, j, b, e, dx, dy, rr, c;
   for (i = 0; i < bs.length; i++) {
     b = bs[i]; if (b.dead) continue;
     b.life -= dt;
@@ -1652,38 +1750,49 @@ function updateBullets(dt) {
       var ang = Math.atan2(b.vy, b.vx), sp = Math.min(470, Math.hypot(b.vx, b.vy) + 500 * dt);
       if (b.target) ang += clamp(angDiff(ang, Math.atan2(b.target.y - b.y, b.target.x - b.x)), -7 * dt, 7 * dt);
       b.vx = Math.cos(ang) * sp; b.vy = Math.sin(ang) * sp;
-      if (Math.random() < 0.5) addPart(b.x, b.y, 0, 0, 0.25, 2.5, '#d9bcff', 'dot');
-    } else if (b.rail && Math.random() < 0.6) addPart(b.x, b.y, 0, 0, 0.18, b.r * 0.8, '#bfefff', 'dot');
-    b.x += b.vx * dt; b.y += b.vy * dt;
+      for (c = emitCount(b, 'fxAcc', 30, dt); c > 0; c--) addPart(b.x, b.y, 0, 0, 0.25, 2.5, '#d9bcff', 'dot');
+    } else if (b.rail) for (c = emitCount(b, 'fxAcc', 36, dt); c > 0; c--) addPart(b.x, b.y, 0, 0, 0.18, b.r * 0.8, '#bfefff', 'dot');
+    var ox = b.x, oy = b.y, mx = b.vx * dt, my = b.vy * dt;
+    b.x += mx; b.y += my;
     if (b.x * b.x + b.y * b.y > (ARENA_R + 500) * (ARENA_R + 500)) { b.dead = true; continue; }
     var src = b.kind === 'seek' ? 'seek' : b.kind === 'ally' ? 'ally' : b.kind === 'main' ? 'main' : 'misc';
-    var n = es.length;
-    for (j = 0; j < n; j++) {
-      e = es[j]; if (e.dead) continue;
-      dx = e.x - b.x; dy = e.y - b.y; rr = e.r + b.r;
-      if (dx * dx + dy * dy < rr * rr && b.hit.indexOf(e.id) < 0) {
-        var sl = Math.hypot(b.vx, b.vy) || 1;
-        b.hit.push(e.id);
-        burst(b.x, b.y, '#dff8ff', 3, 110, 2);
-        playerHit(e, b.dmg, b.vx / sl * b.knock, b.vy / sl * b.knock, src);
-        if (b.cluster > 0) explode(b.x, b.y, s.clusterR, b.dmg * s.clusterF, '#ffb347', e.id);
-        if (b.split) {
-          var ba = Math.atan2(b.vy, b.vx);
-          for (var q = -1; q <= 1; q += 2) spawnShot('seek', b.x, b.y, ba + q * 1.1, 300, 4, b.dmg * 0.5, 0, 1.4, '#c79bff', { knock: 30, hit: [e.id] });
-          b.split = false;
-        }
-        if (b.pierce > 0) { b.pierce--; b.dmg *= 0.85; }
-        else if (b.bounce > 0) {
-          var nt = nearestEnemy(b.x, b.y, 320, b.hit);
-          if (nt) {
-            var na = Math.atan2(nt.y - b.y, nt.x - b.x);
-            b.vx = Math.cos(na) * sl; b.vy = Math.sin(na) * sl;
-            b.bounce--; b.life = Math.max(b.life, 0.6);
-            addPart(b.x, b.y, 0, 0, 0.2, 8, '#ffffff', 'ring');
-          } else b.dead = true;
-          break;
-        } else { b.dead = true; break; }
+    var n = es.length, guard = 0;
+    // Swept test: a fast shot can travel further than a small enemy is wide in one step, so check the whole
+    // segment it covered and resolve hits in the order it reached them.
+    while (!b.dead && guard++ < 12) {
+      var best = null, bt = 2;
+      for (j = 0; j < n; j++) {
+        e = es[j]; if (e.dead) continue;
+        rr = e.r + b.r;
+        dx = e.x - ox; dy = e.y - oy;
+        var reach = rr + Math.abs(mx) + Math.abs(my);
+        if (dx > reach || dx < -reach || dy > reach || dy < -reach) continue;
+        if (segDist2(ox, oy, mx, my, e.x, e.y) < rr * rr && SEG.t < bt && b.hit.indexOf(e.id) < 0) { bt = SEG.t; best = e; }
       }
+      if (!best) break;
+      e = best;
+      var hx = ox + mx * bt, hy = oy + my * bt, sl = Math.hypot(b.vx, b.vy) || 1;
+      b.hit.push(e.id);
+      burst(hx, hy, '#dff8ff', 3, 110, 2);
+      playerHit(e, b.dmg, b.vx / sl * b.knock, b.vy / sl * b.knock, src);
+      if (b.cluster > 0) explode(hx, hy, s.clusterR, b.dmg * s.clusterF, '#ffb347', e.id);
+      if (b.split) {
+        var ba = Math.atan2(b.vy, b.vx);
+        for (var q = -1; q <= 1; q += 2) spawnShot('seek', hx, hy, ba + q * 1.1, 300, 4, b.dmg * 0.5, 0, 1.4, '#c79bff', { knock: 30, hit: [e.id] });
+        b.split = false;
+      }
+      if (b.pierce > 0) { b.pierce--; b.dmg *= 0.85; }
+      else if (b.bounce > 0) {
+        b.x = hx; b.y = hy;
+        var nt = nearestEnemy(b.x, b.y, 320, b.hit);
+        if (nt) {
+          var na = Math.atan2(nt.y - b.y, nt.x - b.x);
+          b.vx = Math.cos(na) * sl; b.vy = Math.sin(na) * sl;
+          b.bounce--; b.life = Math.max(b.life, 0.6);
+          addPart(b.x, b.y, 0, 0, 0.2, 8, '#ffffff', 'ring');
+        } else b.dead = true;
+        break;
+      } else { b.x = hx; b.y = hy; b.dead = true; }
     }
   }
 }
@@ -1714,15 +1823,22 @@ function updatePickups(dt) {
   for (i = 0; i < ps.length; i++) {
     k = ps[i]; if (k.dead) continue;
     k.t += dt;
+    k.life -= dt;
+    if (k.life <= 0) { k.dead = true; burst(k.x, k.y, k.kind === 'heal' ? '#8dffc4' : '#fff6c8', 4, 60, 2); continue; }
     k.vx *= Math.max(0, 1 - 3.5 * dt); k.vy *= Math.max(0, 1 - 3.5 * dt);
     if (!G.dead) {
       dx = p.x - k.x; dy = p.y - k.y; d = Math.hypot(dx, dy) || 1;
-      var want = k.kind !== 'heal' || p.hp < s.maxHp;
-      if (d < mr && want) {
+      var want = k.kind !== 'heal' || p.hp < s.maxHp, grab = p.r + 10;
+      if (k.vac && want) { // wave-clear vacuum: fly straight in, accelerating, from anywhere in the arena
+        k.vac += dt;
+        var vs = Math.min(1500, 500 + k.vac * 1800);
+        k.vx = dx / d * vs; k.vy = dy / d * vs;
+        grab += vs * dt; // never step past the player
+      } else if (d < mr && want) {
         var pull = (1 - d / mr) * 1500 + 260;
         k.vx += dx / d * pull * dt; k.vy += dy / d * pull * dt;
       }
-      if (d < p.r + 10 && want) {
+      if (d < grab && want) {
         k.dead = true;
         if (k.kind === 'xp') {
           gainXp(k.val, false); sfx('pick');
@@ -1745,7 +1861,8 @@ function updateParts(dt) {
   var ps = G.parts, i, q;
   for (i = 0; i < ps.length; i++) {
     q = ps[i]; q.life -= dt;
-    if (q.kind === 'dot' || q.kind === 'bub') { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= Math.max(0, 1 - 3 * dt); q.vy *= Math.max(0, 1 - 3 * dt); }
+    if (q.kind === 'bolt') q.seed = Math.random(); // re-jag lightning each step (render stays deterministic)
+    else if (q.kind === 'dot' || q.kind === 'bub') { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= Math.max(0, 1 - 3 * dt); q.vy *= Math.max(0, 1 - 3 * dt); }
   }
   var ts = G.texts;
   for (i = 0; i < ts.length; i++) { ts[i].life -= dt; ts[i].y -= 34 * dt; }
@@ -1789,6 +1906,8 @@ function update(dt) {
   var tx = p.x + (screenToWorldX(input.mouseX) - p.x) * look, ty = p.y + (screenToWorldY(input.mouseY) - p.y) * look;
   cam.x = lerp(cam.x, tx, Math.min(1, 6 * dt)); cam.y = lerp(cam.y, ty, Math.min(1, 6 * dt));
   G.shake = Math.max(0, G.shake - (18 * G.shake + 6) * dt * 0.35);
+  // the offset is rolled here, not in render, so a paused frame holds still
+  if (G.shake > 0.1) { G.shx = rand(-1, 1) * G.shake; G.shy = rand(-1, 1) * G.shake; } else G.shx = G.shy = 0;
   G.flash = Math.max(0, G.flash - dt);
   if (G.banner) { G.banner.t += dt; if (G.banner.t > G.banner.dur) G.banner = null; }
 
@@ -1890,6 +2009,7 @@ function drawPickups() {
   var ps = G.pickups, i, k, r;
   for (i = 0; i < ps.length; i++) {
     k = ps[i];
+    if (k.life < 3 && Math.sin(k.life * 18) < 0) continue; // blink before expiring
     if (k.kind === 'xp') {
       r = 3.5 + Math.min(4, k.val * 0.5) + Math.sin(k.t * 6) * 0.6;
       ctx.globalAlpha = 0.25; ctx.fillStyle = '#b9a4ff'; circle(k.x, k.y, r * 2.1); ctx.fill();
@@ -1925,7 +2045,11 @@ function drawParts() {
       var dx = q.vx - q.x, dy = q.vy - q.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
       ctx.globalAlpha = t; ctx.strokeStyle = q.color; ctx.lineWidth = 1 + 2.5 * t; ctx.lineJoin = 'round';
       ctx.beginPath(); ctx.moveTo(q.x, q.y);
-      for (k = 1; k < 6; k++) { var f = k / 6, jt = rand(-1, 1) * Math.min(18, len * 0.12); ctx.lineTo(q.x + dx * f + nx * jt, q.y + dy * f + ny * jt); }
+      for (k = 1; k < 6; k++) {
+        var hsh = Math.sin(q.seed * 9301 + k * 49.297) * 43758.5453, f = k / 6;
+        var jt = ((hsh - Math.floor(hsh)) * 2 - 1) * Math.min(18, len * 0.12);
+        ctx.lineTo(q.x + dx * f + nx * jt, q.y + dy * f + ny * jt);
+      }
       ctx.lineTo(q.vx, q.vy); ctx.stroke();
     } else {
       ctx.globalAlpha = t; ctx.fillStyle = q.color; circle(q.x, q.y, q.r * (0.4 + t * 0.6)); ctx.fill();
@@ -2196,7 +2320,6 @@ function drawPlayer() {
   }
   ctx.globalAlpha = 1;
   orb(x, y, Math.max(6, r * 0.42), accent, '#ffffff', 0.95);              // core tinted by dominant path
-  if (s.storm && Math.random() < 0.15) addBolt(x, y, x + rand(-1, 1) * r * 1.6, y + rand(-1, 1) * r * 1.6, '#fff06a', 0.08);
 }
 
 function drawTexts() {
@@ -2224,7 +2347,8 @@ function drawOverlayFx() {
       var sx = (e.x - cam.x) * VS + W / 2, sy = (e.y - cam.y) * VS + H / 2;
       if (sx > -e.r && sx < W + e.r && sy > -e.r && sy < H + e.r) continue;
       var a = Math.atan2(sy - H / 2, sx - W / 2), m = 26;
-      var px = clamp(sx, m, W - m), py = clamp(sy, m + 50, H - m);
+      // keep arrows clear of the HUD block, the notch and the home indicator
+      var px = clamp(sx, m + SAFE.l, W - m - SAFE.r), py = clamp(sy, Math.max(m + SAFE.t, hudBottom + 16), H - m - SAFE.b);
       ctx.save(); ctx.translate(px, py); ctx.rotate(a);
       ctx.globalAlpha = 0.85; ctx.fillStyle = e.fill; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-7, -8); ctx.lineTo(-3, 0); ctx.lineTo(-7, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -2244,7 +2368,7 @@ function drawOverlayFx() {
 
   // boss bar
   if (G.boss) {
-    var bw = Math.min(W * 0.5, 420), bx = (W - bw) / 2, by = H - 30, f = clamp(G.boss.hp / G.boss.maxHp, 0, 1);
+    var bw = Math.min(W * 0.5, 420), bx = (W - bw) / 2, by = H - 30 - SAFE.b, f = clamp(G.boss.hp / G.boss.maxHp, 0, 1);
     ctx.fillStyle = 'rgba(4,16,26,.75)'; ctx.fillRect(bx - 2, by - 2, bw + 4, 14);
     ctx.fillStyle = '#ff4fa3'; ctx.fillRect(bx, by, bw * f, 10);
     ctx.strokeStyle = 'rgba(255,211,234,.8)'; ctx.lineWidth = 1.5; ctx.strokeRect(bx - 2, by - 2, bw + 4, 14);
@@ -2276,7 +2400,7 @@ function drawOverlayFx() {
 }
 var STICK_R = 54;
 function drawStick(st, hintX, col) {
-  var hy = H - 110;
+  var hy = H - 110 - SAFE.b;
   if (!st) {
     if (input.last !== 'touch') return;
     ctx.globalAlpha = 0.14; ctx.strokeStyle = col; ctx.lineWidth = 2; circle(hintX, hy, STICK_R * 0.8); ctx.stroke(); ctx.globalAlpha = 1;
@@ -2290,9 +2414,7 @@ function drawStick(st, hintX, col) {
 
 function render() {
   drawBackground();
-  var shx = 0, shy = 0;
-  if (G.shake > 0.1) { shx = rand(-1, 1) * G.shake; shy = rand(-1, 1) * G.shake; }
-  setWorld(shx, shy);
+  setWorld(G.shx, G.shy);
   drawArena();
   drawHazards();
   drawPickups();
@@ -2316,6 +2438,7 @@ function render() {
    HUD + menus (DOM)
    ========================================================= */
 var hudCache = {};
+var hudBottom = 90, hudBottomDirty = true; // screen y below the HUD block, re-measured only when it can change
 function setTxt(key, node, v) { if (hudCache[key] !== v) { hudCache[key] = v; node.textContent = v; } }
 function setW(key, node, pct) { var v = Math.round(pct * 10) / 10 + '%'; if (hudCache[key] !== v) { hudCache[key] = v; node.style.width = v; } }
 var el = {
@@ -2350,6 +2473,11 @@ function updateHud() {
     var mc = mutCount(p);
     if (mc) html += '<span class="chip" style="color:#ffe27a">&#10022;' + mc + '</span>';
     el.build2.innerHTML = html;
+    hudBottomDirty = true; // chips can wrap onto a new line
+  }
+  if (hudBottomDirty && !el.hud.classList.contains('hidden')) {
+    hudBottomDirty = false;
+    hudBottom = el.hud.getBoundingClientRect().bottom;
   }
   if (hudCache.pts !== p.points) {
     hudCache.pts = p.points;
@@ -2437,6 +2565,7 @@ function buyNode(id) {
   if (id === 'phase') p.charges = p.s.dashMax;
   G.build = buildInfo(p);
   sfx(NODE[id].cap ? 'mut' : 'buy');
+  renderDirty = true; // the tank behind the menu changes shape
   renderUpgrades();
   updateHud();
 }
@@ -2493,9 +2622,12 @@ function refreshOptions() {
   $('btnMute').style.opacity = Snd.muted ? '0.55' : '1';
   el.btnAuto.classList.toggle('on', opt.auto);
   el.touchBtns.classList.toggle('hidden', !(opt.touchUI && state === 'play'));
+  document.body.classList.toggle('touch', opt.touchUI);
+  renderDirty = true;
 }
 function setState(s) {
   state = s;
+  renderDirty = true;
   el.hud.classList.toggle('hidden', s === 'menu');
   refreshOptions();
 }
@@ -2578,7 +2710,7 @@ function onKey(e, down) {
     if (c === 'Space' || c === 'ShiftLeft' || c === 'ShiftRight') input.dashQueued = true;
     else if (c === 'KeyP' || c === 'Escape') pauseGame();
     else if (c === 'KeyE' || c === 'KeyU' || c === 'Tab') openUpgrades();
-    else if (c === 'KeyF') { opt.auto = !opt.auto; refreshOptions(); }
+    else if (c === 'KeyF') toggleAuto();
   } else if (state === 'paused') {
     if (c === 'KeyP' || c === 'Escape') resumeGame();
     else if (c === 'KeyE' || c === 'KeyU' || c === 'Tab') openUpgrades();
@@ -2591,13 +2723,30 @@ function onKey(e, down) {
     if (digit >= 1 && digit <= mutOffer.length) { upOpenedAt = 0; pickMutation(mutOffer[digit - 1].id); }
   }
 }
+function toggleAuto() { opt.auto = !opt.auto; savedAuto = opt.auto ? '1' : '0'; store('ff_auto', savedAuto); refreshOptions(); }
+// Hybrid devices: follow whichever pointer the player actually uses, until they pick a setting in the pause menu.
+window.addEventListener('pointerdown', function (e) {
+  if (savedTouch !== null) return;
+  var touchy = e.pointerType === 'touch';
+  if (e.pointerType !== 'touch' && e.pointerType !== 'mouse') return;
+  if (touchy === opt.touchUI) return;
+  opt.touchUI = touchy;
+  if (savedAuto === null) opt.auto = touchy;
+  resetInput();
+  input.last = touchy ? 'touch' : 'mouse';
+  refreshOptions();
+}, true);
 window.addEventListener('keydown', function (e) { onKey(e, true); });
 window.addEventListener('keyup', function (e) { onKey(e, false); });
 window.addEventListener('blur', function () { resetInput(); if (state === 'play') pauseGame(); });
 document.addEventListener('visibilitychange', function () { if (document.hidden && state === 'play') pauseGame(); });
 window.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
+function newStick(e) {
+  return { id: e.pointerId, ox: e.clientX, oy: e.clientY, sx: e.clientX, sy: e.clientY, vx: 0, vy: 0, mag: 0, t0: performance.now(), travel: 0 };
+}
 function stickSet(st, x, y) {
+  st.travel = Math.max(st.travel, Math.hypot(x - st.sx, y - st.sy));
   var dx = x - st.ox, dy = y - st.oy, d = Math.hypot(dx, dy);
   if (d > STICK_R) { // let the base follow the thumb so it never runs out of travel
     st.ox += dx / d * (d - STICK_R); st.oy += dy / d * (d - STICK_R);
@@ -2612,9 +2761,9 @@ canvas.addEventListener('pointerdown', function (e) {
   var isTouch = e.pointerType !== 'mouse';
   if (isTouch && opt.touchUI) {
     input.last = 'touch';
-    if (e.clientX < W / 2 && !input.move) input.move = { id: e.pointerId, ox: e.clientX, oy: e.clientY, vx: 0, vy: 0, mag: 0 };
-    else if (!input.aim) input.aim = { id: e.pointerId, ox: e.clientX, oy: e.clientY, vx: 0, vy: 0, mag: 0 };
-    else if (!input.move) input.move = { id: e.pointerId, ox: e.clientX, oy: e.clientY, vx: 0, vy: 0, mag: 0 };
+    if (e.clientX < W / 2 && !input.move) input.move = newStick(e);
+    else if (!input.aim) input.aim = newStick(e);
+    else if (!input.move) input.move = newStick(e);
   } else {
     input.last = 'mouse';
     input.mouseX = e.clientX; input.mouseY = e.clientY;
@@ -2632,7 +2781,12 @@ window.addEventListener('pointermove', function (e) {
 });
 function pointerEnd(e) {
   if (input.move && e.pointerId === input.move.id) input.move = null;
-  else if (input.aim && e.pointerId === input.aim.id) input.aim = null;
+  else if (input.aim && e.pointerId === input.aim.id) {
+    // a quick, still tap on the aim side dashes, so the right thumb never has to leave for the DASH button
+    var st = input.aim;
+    if (e.type === 'pointerup' && state === 'play' && st.travel < TAP_PX && performance.now() - st.t0 < TAP_MS) input.dashQueued = true;
+    input.aim = null;
+  }
   else if (e.pointerType === 'mouse' ? e.button === 0 : true) input.mouseDown = false;
 }
 window.addEventListener('pointerup', pointerEnd);
@@ -2656,11 +2810,11 @@ bind('btnPause', function () { if (state === 'play') pauseGame(); else if (state
 bind('btnUp', function () { if (state === 'upgrade') resumeGame(); else openUpgrades(); });
 bind('btnMute', function () { setMuted(!Snd.muted); });
 bind('optSound', function () { setMuted(!Snd.muted); });
-bind('optTouch', function () { opt.touchUI = !opt.touchUI; resetInput(); refreshOptions(); });
-bind('optAuto', function () { opt.auto = !opt.auto; refreshOptions(); });
+bind('optTouch', function () { opt.touchUI = !opt.touchUI; savedTouch = opt.touchUI ? '1' : '0'; store('ff_touch', savedTouch); resetInput(); refreshOptions(); });
+bind('optAuto', toggleAuto);
 bind('optAutoUp', function () { opt.autoUp = !opt.autoUp; store('ff_autoup', opt.autoUp ? '1' : '0'); refreshOptions(); });
 el.btnDash.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); initAudio(); if (state === 'play') input.dashQueued = true; });
-el.btnAuto.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); initAudio(); opt.auto = !opt.auto; refreshOptions(); });
+el.btnAuto.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); initAudio(); toggleAuto(); });
 el.ovUp.addEventListener('click', function (e) {
   if (!e.target.closest) return;
   var t = e.target.closest('[data-tab]');
@@ -2692,12 +2846,25 @@ function frame(t) {
   lastT = t;
   if (!(dt > 0)) dt = 0;
   if (dt > 0.05) dt = 0.05;           // clamp so tab switches / hitches never tunnel physics
-  if (state === 'play') update(dt);
-  render();
+  tick(dt);
+}
+function tick(dt) {
+  if (state === 'play') {
+    // hit-stop freezes the simulation for a few frames; slow-mo after a guardian pop runs it at 35%
+    G.hitStopCd = Math.max(0, G.hitStopCd - dt);
+    var sdt = dt;
+    if (G.hitStop > 0) { G.hitStop -= dt; sdt = 0; }
+    else if (G.slowT > 0) { G.slowT -= dt; sdt = dt * 0.35; }
+    if (sdt > 0) update(sdt);
+    render();
+    renderDirty = false;
+  } else if (renderDirty) { // menus: the scene behind the overlay is static, so draw it once
+    render();
+    renderDirty = false;
+  }
   if (state !== 'menu') updateHud();
 }
 
-if (hasTouch) document.body.classList.add('touch');
 newGame();
 G.banner = null;
 renderChassis();
@@ -2707,7 +2874,10 @@ if (location.hash.indexOf('debug') >= 0) {
   window.__ff = {
     get G() { return G; }, get state() { return state; }, input: input, opt: opt, PATHS: PATHS, MUTS: MUTS, CHASSIS: CHASSIS, NODE: NODE,
     gainXp: gainXp, startWave: startWave, buyNode: buyNode, hurtPlayer: hurtPlayer, pickMutation: pickMutation, openUpgrades: openUpgrades,
-    applyRecalc: applyRecalc, buildInfo: buildInfo, setChassis: function (id) { chassisId = chassisById(id).id; }
+    applyRecalc: applyRecalc, buildInfo: buildInfo, setChassis: function (id) { chassisId = chassisById(id).id; },
+    tick: tick, update: update, render: render, spawnEnemy: spawnEnemy, spawnShot: spawnShot, dropPickup: dropPickup,
+    startGame: startGame, pauseGame: pauseGame, resumeGame: resumeGame, toMenu: toMenu, ETYPES: ETYPES,
+    get renderDirty() { return renderDirty; }, SAFE: SAFE, get hudBottom() { return hudBottom; }
   };
 }
 requestAnimationFrame(frame);
