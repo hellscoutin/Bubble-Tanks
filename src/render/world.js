@@ -138,7 +138,11 @@ function drawEnemy(G, e) {
     ctx.globalAlpha = 0.5 + 0.25 * Math.sin(G.time * 6 + e.bob); ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 2.5;
     ctx.setLineDash([7, 6]); circle(x, y, r + 7); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
   }
+  // squash along the last knockback, then a decaying membrane wobble
+  const sq = e.sqK > 0.01 ? e.sqK * Math.cos((G.time - e.sqT0) * 24) : 0;
+  if (sq) squashAround(ctx, x, y, e.sqA, sq);
   ENEMY[e.type].draw(e, fill, toP);
+  if (sq) ctx.restore();
   // shield film (Shielded affix, Warden): a hexagon whose brightness follows what is left of it
   if (e.shield > 0.5) {
     const k = clamp(e.shield / (e.shieldCap || e.shield), 0, 1), rr = r + 8;
@@ -182,6 +186,9 @@ function drawEnemy(G, e) {
       ctx.fillStyle = AFFIX[e.affixes[i]].color; circle(px, py, 3.6); ctx.fill();
     }
   }
+}
+export function squashAround(ctx, x, y, a, sq) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(1 - sq, 1 + sq * 0.8); ctx.rotate(-a); ctx.translate(-x, -y);
 }
 export function drawEnemies(G) {
   const es = G.enemies;

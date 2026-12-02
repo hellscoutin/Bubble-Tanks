@@ -5,12 +5,13 @@ export const TAP_MS = 180, TAP_PX = 14;  // a quick, still tap on the aim side i
 export const STICK_R = 54;               // virtual stick travel, CSS px
 
 // levelUp: what a level-up shows: 'quick' (three cards, the fight goes on) | 'full' (the whole tree, paused) | 'off'
-export const opt = { touchUI: false, auto: false, levelUp: 'quick', vibrate: true };
+// shakeK: screen-shake intensity (1 full, 0.4 low, 0 off); reduced motion defaults to low
+export const opt = { touchUI: false, auto: false, levelUp: 'quick', vibrate: true, shakeK: 1 };
 
 export const input = {
   keys: {}, mouseX: 640, mouseY: 360, mouseDown: false, last: 'mouse',
-  move: null, aim: null, dashQueued: false
+  move: null, aim: null, dashQueued: false, odQueued: false
 };
 export function resetInput() {
-  input.keys = {}; input.mouseDown = false; input.move = null; input.aim = null; input.dashQueued = false;
+  input.keys = {}; input.mouseDown = false; input.move = null; input.aim = null; input.dashQueued = false; input.odQueued = false;
 }

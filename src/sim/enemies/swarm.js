@@ -1,10 +1,20 @@
 // Swarmers and mites: fast weavers that curve in from the side. Mites only come from splitters.
 import { defineEnemy, steer } from './registry.js';
 import { gfx, orb } from '../../render/gfx.js';
-import { clamp } from '../../core/math.js';
+import { clamp, angDiff } from '../../core/math.js';
 
+// Far out they curve in from the side. Inside 340 px each heads for its own slot around the target (slots are
+// spread by the golden angle at spawn): away from its slot it circles toward it at about its current range,
+// and once near it dives in. A swarm surrounds instead of queueing up in a line.
 function update(e, c) {
-  const a = Math.atan2(c.dy, c.dx) + e.side * 0.75 * clamp((c.d - 90) / 260, 0, 1) + Math.sin(e.t * 3.2 + e.bob) * 0.32;
+  let a;
+  if (c.d < 340 && !c.onLure) {
+    const tx0 = e.x + c.dx, ty0 = e.y + c.dy;                    // the target's position
+    const pa = Math.atan2(e.y - ty0, e.x - tx0), err = angDiff(pa, e.slotA + e.t * 0.2);
+    const off = Math.abs(err) > 0.6, ringR = off ? Math.max(110, c.d - 30) : Math.max(0, c.d * 0.5 - 20);
+    const ta = pa + clamp(err, -0.9, 0.9);
+    a = Math.atan2(ty0 + Math.sin(ta) * ringR - e.y, tx0 + Math.cos(ta) * ringR - e.x) + Math.sin(e.t * 3.2 + e.bob) * 0.15;
+  } else a = Math.atan2(c.dy, c.dx) + e.side * 0.75 * clamp((c.d - 90) / 260, 0, 1) + Math.sin(e.t * 3.2 + e.bob) * 0.32;
   steer(e, Math.cos(a), Math.sin(a), e.spd, c.dt, 4.5);
 }
 function draw(e, fill) {

@@ -10,6 +10,46 @@ import { crand, segDist2, TAU } from '../../core/math.js';
 import { ARENA_R } from '../../data/constants.js';
 import { rollAffixes, affixTick, shardPos, SHARD_N, SHARD_R } from '../affixes.js';
 import { joinBossGroup } from '../bosses.js';
+import { knockK } from '../overdrive.js';
+
+/* ---------- attack tokens: only a few telegraphed attacks wind up at once, so each stays readable ---------- */
+export function maxTokens() { return Math.min(5, 2 + Math.floor(G.wave / 6)); }
+export function takeToken(e) {
+  if (e.token) return true;
+  if (G.tokens >= maxTokens()) return false;
+  e.token = true; G.tokens++;
+  return true;
+}
+export function releaseToken(e) { if (e.token) { e.token = false; G.tokens--; } }
+
+/* ---------- leading shots: from wave 5 enemies aim more and more ahead of a moving player ---------- */
+export function leadK() { return Math.max(0, Math.min(0.75, (G.wave - 4) / 16)); }
+export function leadAngle(e, speed) {
+  const p = G.player, k = leadK(), t = Math.hypot(p.x - e.x, p.y - e.y) / speed * k;
+  return Math.atan2(p.y + p.vy * t - e.y, p.x + p.vx * t - e.x);
+}
+
+/* ---------- elite sidestep: elites check for a player shot on a collision course and slip aside (at most every
+   2 s, and only with a reaction window: very fast shots such as a Rail Lance's can't be dodged) ---------- */
+function sidestep(e, dt) {
+  e.dodgeT -= dt;
+  if (e.dodgeT > 0 || e.frozT > 0) return;
+  e.dodgeT = 0.25;
+  const bs = G.bullets;
+  for (let i = 0; i < bs.length; i++) {
+    const b = bs[i];
+    if (b.dead) continue;
+    const rx = e.x - b.x, ry = e.y - b.y, v = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / v, uy = b.vy / v;
+    const along = rx * ux + ry * uy;
+    if (along <= 0 || along > 220 || along / v < 0.12) continue;
+    const across = rx * uy - ry * ux;
+    if (Math.abs(across) > e.r + b.r + 6) continue;
+    const side = across >= 0 ? 1 : -1;           // step to whichever side it is already leaning
+    e.vx += uy * side * 300; e.vy += -ux * side * 300;
+    e.dodgeT = 2;
+    return;
+  }
+}
 
 // opts (all optional): hp / maxHp absolute overrides, hpScale, rScale, head (split from a boss: shares the
 // group's health pool), child (a split-off copy), affixes (force these instead of rolling)
@@ -23,7 +63,8 @@ export function spawnEnemy(type, x, y, elite, opts) {
     flash: 0, hitCd: 0, orbCd: 0, t: rand(0, 6), side: rand(0, 1) < 0.5 ? -1 : 1,
     st: 'move', stT: rand(1.2, 2.6), dir: 0, seq: 0, ring2: 0, bob: rand(0, TAU), spin: 1, aux: 0, aux2: 0,
     slowT: 0, slowAmt: 0, poisT: 0, poisDps: 0, frozT: 0, dotAcc: 0, fxAcc: 0, maxHp: 0, born: G.time,
-    shield: 0, shieldCap: 0, affShield: 0, wardBy: 0, lastHit: -99, affixes: null, shardA: undefined
+    shield: 0, shieldCap: 0, affShield: 0, wardBy: 0, lastHit: -99, affixes: null, shardA: undefined,
+    token: false, dodgeT: 0, slotA: (G.slotSeq++ * 2.39996) % TAU, sqK: 0, sqA: 0, sqT0: 0
   };
   if (e.elite) { e.r *= 1.35; e.hp *= 3; e.touch *= 1.4; e.xp *= 3; e.mass *= 1.8; }
   if (d.init) d.init(e, sc);
@@ -53,11 +94,16 @@ export function updateEnemies(dt) {
   const n = es.length;
   C.dt = dt; C.sc = sc;
   G.shards.length = 0;
+  // attack tokens: count wind-ups in progress (bosses don't need tokens)
+  G.tokens = 0;
+  for (let i = 0; i < n; i++) if (es[i].token && !es[i].dead) G.tokens++;
   for (let i = 0; i < n; i++) {
     const e = es[i];
     if (e.dead) continue;
     e.t += dt; e.flash -= dt; e.hitCd -= dt; e.orbCd -= dt;
+    e.sqK *= Math.max(0, 1 - 7 * dt);
     const T = ENEMY[e.type];
+    if (e.elite && !e.boss) sidestep(e, dt);
     if (e.affixes !== null) affixTick(e, dt);
 
     // status effects
@@ -103,7 +149,7 @@ export function updateEnemies(dt) {
       for (let k = 0; k < SHARD_N; k++) {
         shardPos(e, k, SP);
         G.shards.push(SP.x, SP.y);
-        if (!G.dead && (SP.x - p.x) ** 2 + (SP.y - p.y) ** 2 < (p.r + SHARD_R) ** 2) hurtPlayer(e.touch * 0.6 * s.contact);
+        if (!G.dead && (SP.x - p.x) ** 2 + (SP.y - p.y) ** 2 < (p.r + SHARD_R) ** 2) hurtPlayer(e.touch * 0.6 * s.contact, SP.x, SP.y);
       }
     }
 
@@ -121,7 +167,7 @@ export function updateEnemies(dt) {
         const nx = dx / d, ny = dy / d;
         const ov = rr - d, share = e.mass / (e.mass + 1.5);
         e.x -= nx * ov * (1 - share); e.y -= ny * ov * (1 - share);
-        if (p.dashT <= 0) { p.x += nx * ov * share * s.knockTaken; p.y += ny * ov * share * s.knockTaken; }
+        if (p.dashT <= 0) { const kk = knockK(p); p.x += nx * ov * share * kk; p.y += ny * ov * share * kk; }
         if (e.hitCd <= 0) {
           e.hitCd = 0.8;
           if (p.dashT > 0 || p.dashMove) {
@@ -129,8 +175,8 @@ export function updateEnemies(dt) {
             if (dd > 0) { playerHit(e, dd, -nx * 300, -ny * 300, 'ram'); e.hitCd = 0.3; }
           } else if (e.frozT <= 0) {
             const lunging = T.lunging ? T.lunging(e) : false;
-            if (hurtPlayer(e.touch * (lunging ? 2 : 1) * s.contact)) {
-              const kb = Math.min(520, 150 + e.mass * 60) * (lunging ? 1.4 : 1) * s.knockTaken;
+            if (hurtPlayer(e.touch * (lunging ? 2 : 1) * s.contact, e.x, e.y)) {
+              const kb = Math.min(520, 150 + e.mass * 60) * (lunging ? 1.4 : 1) * knockK(p);
               p.vx += nx * kb; p.vy += ny * kb;
             }
             if (s.ramDmg > 0) playerHit(e, s.ramDmg, -nx * 260, -ny * 260, 'ram');

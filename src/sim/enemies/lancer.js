@@ -3,6 +3,7 @@
 // Twin Lancers (mini-boss, sector wave 3) are a bigger pair firing three-bolt spreads; when one pops the other
 // enrages and aims faster.
 import { defineEnemy, steer } from './registry.js';
+import { takeToken, releaseToken, leadAngle } from './update.js';
 import { G } from '../state.js';
 import { enemyShoot } from '../combat.js';
 import { sound } from '../fx.js';
@@ -20,17 +21,21 @@ function lancerAI(e, c, cfg) {
     else steer(e, -c.ny * e.side, c.nx * e.side, e.spd * 0.6, dt, 3);
     e.dir = Math.atan2(c.dy, c.dx);
     e.stT -= dt;
-    if (e.stT <= 0 && d < 760 && !G.dead && !c.onLure) { e.st = 'aim'; e.stT = e.aux = cfg.aimT(e); sound('charge'); }
+    if (e.stT <= 0 && d < 760 && !G.dead && !c.onLure) {
+      if (e.boss || takeToken(e)) { e.st = 'aim'; e.stT = e.aux = cfg.aimT(e); sound('charge', 0, e.x); }
+      else e.stT = 0.4;
+    }
   } else if (e.st === 'aim') {
     steer(e, 0, 0, 0, dt, 6);
-    if (e.stT > LOCK_T) e.dir += angDiff(e.dir, Math.atan2(c.dy, c.dx)) * Math.min(1, 5 * dt);
+    const want = c.onLure ? Math.atan2(c.dy, c.dx) : leadAngle(e, 640 * (1 + 0.5 * (c.sc.spd - 1)));
+    if (e.stT > LOCK_T) e.dir += angDiff(e.dir, want) * Math.min(1, 5 * dt);
     e.stT -= dt;
     if (e.stT <= 0) {
       const sp = 640 * (1 + 0.5 * (c.sc.spd - 1)), dmg = cfg.dmg * c.sc.dmg;
       for (const off of cfg.spread) enemyShoot(e, e.dir + off, sp, dmg, cfg.boltR, true);
       sound('zap');
       e.vx -= Math.cos(e.dir) * 120; e.vy -= Math.sin(e.dir) * 120;
-      e.st = 'rest'; e.stT = cfg.rest(e);
+      e.st = 'rest'; e.stT = cfg.rest(e); releaseToken(e);
     }
   } else {
     steer(e, 0, 0, 0, dt, 4);
@@ -66,6 +71,7 @@ defineEnemy({
   unlock: { wave: 7, w: 1.6 },
   update(e, c) { lancerAI(e, c, LANCER); },
   telegraph(e) { sightLine(e, 900); },
+  warn(e) { return e.st === 'aim'; },
   draw(e, fill, toP) { drawLancer(e, fill, toP, false); }
 });
 
@@ -85,5 +91,6 @@ defineEnemy({
   init(e) { e.stT = 1.2 + rand(0, 0.8); },   // staggered so the pair rarely fires together
   update(e, c) { lancerAI(e, c, TWIN); },
   telegraph(e) { sightLine(e, 1000); },
+  warn(e) { return e.st === 'aim'; },
   draw(e, fill, toP) { drawLancer(e, fill, toP, true); }
 });

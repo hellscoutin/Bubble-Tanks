@@ -8,6 +8,16 @@ export function drawPlayer(G) {
   const accent = G.build.color;
   const blink = p.invuln > 0 && p.dashT <= 0 && Math.sin(G.time * 50) > 0;
 
+  // Overdrive: a pulsing gold aura while one runs; a slow shimmer when the meter is full
+  if (p.odT > 0) {
+    ctx.globalAlpha = 0.35 + 0.2 * Math.sin(G.time * 14); ctx.strokeStyle = p.odKind === 'hull' ? '#8dffc4' : '#ffe27a'; ctx.lineWidth = 5;
+    circle(x, y, r + 26 + Math.sin(G.time * 9) * 3); ctx.stroke();
+    ctx.globalAlpha = 0.12; ctx.fillStyle = ctx.strokeStyle; circle(x, y, r + 24); ctx.fill(); ctx.globalAlpha = 1;
+  } else if (p.od >= 100) {
+    ctx.globalAlpha = 0.3 + 0.25 * Math.sin(G.time * 5); ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 2; ctx.setLineDash([4, 8]);
+    ctx.lineDashOffset = -G.time * 30; circle(x, y, r + 30); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+
   // static field aura
   if (s.fieldR > 0) {
     ctx.globalAlpha = 0.07; ctx.fillStyle = '#fff06a'; circle(x, y, s.fieldR); ctx.fill();

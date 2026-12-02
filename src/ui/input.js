@@ -22,6 +22,8 @@ export function initOptions() {
   const lv = load('ff_levelup');
   opt.levelUp = lv === 'quick' || lv === 'full' || lv === 'off' ? lv : (load('ff_autoup') === '0' ? 'off' : 'quick');
   opt.vibrate = load('ff_vibrate') !== '0';
+  const sk = parseFloat(load('ff_shake'));
+  opt.shakeK = sk === 0 || sk === 0.4 || sk === 1 ? sk : (mq('(prefers-reduced-motion: reduce)') ? 0.4 : 1);
   input.last = opt.touchUI ? 'touch' : 'mouse';
 }
 export function toggleAuto() { opt.auto = !opt.auto; savedAuto = opt.auto ? '1' : '0'; store('ff_auto', savedAuto); refreshOptions(); }
@@ -54,6 +56,7 @@ function onKey(e, down) {
     else if (c === 'KeyP' || c === 'Escape') pauseGame();
     else if (c === 'KeyE' || c === 'KeyU' || c === 'Tab') { hideQuick(); openUpgrades(); }
     else if (c === 'KeyF') toggleAuto();
+    else if (c === 'KeyQ') input.odQueued = true;
     else if (digit >= 1 && digit <= 3 && quickOpen()) quickBuy(digit - 1);
   } else if (st === 'paused') {
     if (c === 'KeyP' || c === 'Escape') resumeGame();
@@ -142,5 +145,6 @@ export function initInput(canvas) {
   document.addEventListener('gesturestart', (e) => e.preventDefault());
 
   el.btnDash.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); initAudio(); if (ui.state === 'play') input.dashQueued = true; });
+  for (const b of [el.btnOD, el.btnODT]) b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); initAudio(); if (ui.state === 'play') input.odQueued = true; });
   el.btnAuto.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); initAudio(); toggleAuto(); });
 }

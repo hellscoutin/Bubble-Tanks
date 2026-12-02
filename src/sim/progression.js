@@ -21,7 +21,8 @@ export function newPlayer(ch) {
     shotCount: 0, echoT: 0, blood: 0, bloodT: 0, spineCd: 0, nhCd: 0, phoenixReady: false, midasCount: 0,
     mineT: 1, siegeT: 2, stormT: 1, fieldT: 0, lureT: 3, haloT: 1, burnT: 0, vampBudget: 10,
     slipOn: false, adrenOn: false, dynD: 1, dynR: 1, dynS: 1, s: {},
-    mercy: 0, px: 0, py: 0, dashMove: false, ghostAcc: 0, stormAcc: 0
+    mercy: 0, px: 0, py: 0, dashMove: false, ghostAcc: 0, stormAcc: 0,
+    od: 0, odT: 0, odKind: '', odStep: 0, sqK: 0, sqA: 0, sqT0: 0
   };
   recalc(p);
   p.hp = p.s.maxHp; p.charges = p.s.dashMax; p.shield = p.s.maxShield;

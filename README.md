@@ -10,6 +10,14 @@ paths, with evolutions, mutations, fusions and eight chassis. Plays with mouse a
 - **Builds:** level-ups offer three quick-pick cards without pausing (or the full tree, in the pause menu); every
   node shows its before → after stats. Owning both halves of a pair unlocks a fusion evolution in the mutation
   offer (8 in all); a point rerolls an offer.
+- **Overdrive:** pops charge a meter; when full, Q (or the OD button) fires an ability from your dominant path:
+  Barrage, Bulwark, Time Slow, Nova Cascade, Thunderclap, Frost Nova, Airstrike or Vacuum.
+- **Waves:** formations (stream, pincer, encircle), a build-up / steady / mini-boss / peak / guardian curve in
+  each sector, and gentle adaptive pacing. Enemies lead their shots as waves climb, swarmers surround, only a few
+  telegraphed attacks wind up at once, and elites sidestep shots.
+- **Feel:** squash and wobble on impacts, trauma-based screen shake with a directional kick (FULL / LOW / OFF;
+  reduced motion starts on LOW), damage-direction arcs, off-screen attack warnings, stereo-panned sound with
+  combo pitch and a low-integrity heartbeat, vibration on Android, and a fullscreen + landscape option.
 
 **Play:** open `index.html` in a browser. It is one self-contained file (no external scripts, styles or
 assets), so it works straight from disk or from any static host such as GitHub Pages.
@@ -41,7 +49,7 @@ src/
   render/        canvas drawing (background cache, world layers, player, overlay, interpolation)
   fx/            event-bus listeners: Web Audio synth and feedback (particles, hit-stop, shake, vibration)
   ui/            DOM HUD, menus, input wiring, styles, HTML template
-test/            units, stats parity against the original recalc(), content scenarios, headless smoke test
+test/            units, stats parity against the original recalc(), content and systems scenarios, headless smoke test
 build.mjs        esbuild bundle + inline into the HTML template
 ```
 

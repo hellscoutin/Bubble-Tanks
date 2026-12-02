@@ -1,6 +1,7 @@
 // Shooter: holds a 250-400 px band around its target, strafes, and fires (three-way when elite or from
 // wave 12). The muzzle glow telegraphs each shot.
 import { defineEnemy, steer } from './registry.js';
+import { leadAngle } from './update.js';
 import { G } from '../state.js';
 import { enemyShoot } from '../combat.js';
 import { sound } from '../fx.js';
@@ -20,10 +21,10 @@ defineEnemy({
     e.stT -= dt * c.sm;
     if (e.stT <= 0) {
       if (d < 640 && !G.dead && !c.onLure) {
-        const bs = 225 * (1 + 0.5 * (c.sc.spd - 1)), bd = 8 * c.sc.dmg;
-        enemyShoot(e, e.dir, bs, bd);
-        if (e.elite || G.wave >= 12) { enemyShoot(e, e.dir + 0.22, bs, bd); enemyShoot(e, e.dir - 0.22, bs, bd); }
-        sound('eshoot');
+        const bs = 225 * (1 + 0.5 * (c.sc.spd - 1)), bd = 8 * c.sc.dmg, a = leadAngle(e, bs);
+        enemyShoot(e, a, bs, bd);
+        if (e.elite || G.wave >= 12) { enemyShoot(e, a + 0.22, bs, bd); enemyShoot(e, a - 0.22, bs, bd); }
+        sound('eshoot', 0, e.x);
         e.vx -= nx * 60; e.vy -= ny * 60;
       }
       e.stT = Math.max(1.3, 2.5 - G.wave * 0.04) * rand(0.9, 1.15);

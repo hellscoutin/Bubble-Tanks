@@ -1,5 +1,6 @@
 // Dasher: approaches, winds up (red lane telegraph, aim locks for the last 0.2 s), lunges, rests.
 import { defineEnemy, steer } from './registry.js';
+import { takeToken, releaseToken } from './update.js';
 import { G } from '../state.js';
 import { addPart, emitCount, sound } from '../fx.js';
 import { rand } from '../../core/rng.js';
@@ -23,7 +24,10 @@ defineEnemy({
     if (e.st === 'move') {
       steer(e, c.nx, c.ny, e.spd, dt, 3.5);
       e.stT -= dt;
-      if (e.stT <= 0 && c.d < 340 && !G.dead) { e.st = 'wind'; e.stT = Math.max(0.45, 0.72 - G.wave * 0.008); e.dir = Math.atan2(c.dy, c.dx); sound('charge'); }
+      if (e.stT <= 0 && c.d < 340 && !G.dead) {
+        if (takeToken(e)) { e.st = 'wind'; e.stT = Math.max(0.45, 0.72 - G.wave * 0.008); e.dir = Math.atan2(c.dy, c.dx); sound('charge', 0, e.x); }
+        else e.stT = 0.35;   // too many attacks winding up already: circle a little longer
+      }
     } else if (e.st === 'wind') {
       steer(e, 0, 0, 0, dt, 8);
       if (e.stT > 0.2) e.dir += angDiff(e.dir, Math.atan2(c.dy, c.dx)) * Math.min(1, 8 * dt); // lock direction for the last moment
@@ -33,7 +37,7 @@ defineEnemy({
       e.vx = Math.cos(e.dir) * 700; e.vy = Math.sin(e.dir) * 700;
       e.stT -= dt;
       for (let n = emitCount(e, 'fxAcc', 36, dt); n > 0; n--) addPart(e.x, e.y, 0, 0, 0.18, e.r, e.fill, 'ghost');
-      if (e.stT <= 0) { e.st = 'rest'; e.stT = 0.7; }
+      if (e.stT <= 0) { e.st = 'rest'; e.stT = 0.7; releaseToken(e); }
     } else {
       steer(e, 0, 0, 0, dt, 5);
       e.stT -= dt;
@@ -41,6 +45,7 @@ defineEnemy({
     }
   },
   lunging(e) { return e.st === 'lunge'; },
+  warn(e) { return e.st === 'wind' || e.st === 'lunge'; },
   telegraph(e) { if (e.st === 'wind') drawLane(e, 300); },
   draw(e, fill, toP) {
     const ctx = gfx.ctx, x = e.x, y = e.y, r = e.r;
