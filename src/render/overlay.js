@@ -1,0 +1,79 @@
+// Screen-space overlay drawn on the canvas: off-screen pointers, damage vignette, guardian bar, banner and the
+// virtual sticks. Everything keeps clear of the HUD block and the device safe areas.
+import { gfx, circle } from './gfx.js';
+import { drawVignette } from './background.js';
+import { view, cam } from '../core/view.js';
+import { input, opt, STICK_R } from '../core/input.js';
+import { clamp } from '../core/math.js';
+
+function drawStick(st, hintX, col) {
+  const ctx = gfx.ctx, hy = view.H - 110 - view.SAFE.b;
+  if (!st) {
+    if (input.last !== 'touch') return;
+    ctx.globalAlpha = 0.14; ctx.strokeStyle = col; ctx.lineWidth = 2; circle(hintX, hy, STICK_R * 0.8); ctx.stroke(); ctx.globalAlpha = 1;
+    return;
+  }
+  ctx.globalAlpha = 0.22; ctx.fillStyle = '#0a2a3a'; circle(st.ox, st.oy, STICK_R); ctx.fill();
+  ctx.globalAlpha = 0.6; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+  ctx.globalAlpha = 0.75; ctx.fillStyle = col; circle(st.ox + st.vx * STICK_R, st.oy + st.vy * STICK_R, 22); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+export function drawOverlay(G, playing) {
+  const ctx = gfx.ctx, W = view.W, H = view.H, VS = view.VS, S = view.SAFE, p = G.player;
+  ctx.setTransform(view.DPR, 0, 0, view.DPR, 0, 0);
+
+  // off-screen pointers when few enemies remain or a guardian is alive
+  if (G.enemies.length <= 6 || G.boss) {
+    for (let i = 0; i < G.enemies.length; i++) {
+      const e = G.enemies[i];
+      if (G.enemies.length > 6 && e !== G.boss) continue;
+      const sx = (e.x - cam.x) * VS + W / 2, sy = (e.y - cam.y) * VS + H / 2;
+      if (sx > -e.r && sx < W + e.r && sy > -e.r && sy < H + e.r) continue;
+      const a = Math.atan2(sy - H / 2, sx - W / 2), m = 26;
+      const px = clamp(sx, m + S.l, W - m - S.r), py = clamp(sy, Math.max(m + S.t, view.hudBottom + 16), H - m - S.b);
+      ctx.save(); ctx.translate(px, py); ctx.rotate(a);
+      ctx.globalAlpha = 0.85; ctx.fillStyle = e.fill; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-7, -8); ctx.lineTo(-3, 0); ctx.lineTo(-7, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // damage vignette / flash
+  const low = p.hp / p.s.maxHp < 0.3 && !G.dead ? 0.16 + 0.1 * Math.sin(G.time * 6) : 0;
+  const v = Math.max(low, G.flash * 0.9);
+  if (v > 0.01) drawVignette(clamp(v, 0, 0.6));
+
+  // guardian bar
+  if (G.boss) {
+    const bw = Math.min(W * 0.5, 420), bx = (W - bw) / 2, by = H - 30 - S.b, f = clamp(G.boss.hp / G.boss.maxHp, 0, 1);
+    ctx.fillStyle = 'rgba(4,16,26,.75)'; ctx.fillRect(bx - 2, by - 2, bw + 4, 14);
+    ctx.fillStyle = '#ff4fa3'; ctx.fillRect(bx, by, bw * f, 10);
+    ctx.strokeStyle = 'rgba(255,211,234,.8)'; ctx.lineWidth = 1.5; ctx.strokeRect(bx - 2, by - 2, bw + 4, 14);
+    ctx.font = '800 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillStyle = '#ffd3ea'; ctx.fillText('SECTOR ' + G.sector + ' GUARDIAN', W / 2, by - 5);
+  }
+
+  // banner
+  if (G.banner) {
+    const b = G.banner, al = clamp(Math.min(b.t / 0.25, (b.dur - b.t) / 0.5), 0, 1);
+    const size = clamp(W * 0.075, 24, 46);
+    ctx.globalAlpha = al; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.font = '900 ' + size + 'px system-ui, sans-serif';
+    ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,20,32,.65)'; ctx.strokeText(b.text, W / 2, H * 0.27);
+    ctx.fillStyle = '#eafcff'; ctx.fillText(b.text, W / 2, H * 0.27);
+    if (b.sub) {
+      ctx.font = '700 ' + Math.max(12, size * 0.34) + 'px system-ui, sans-serif';
+      ctx.lineWidth = 4; ctx.strokeText(b.sub, W / 2, H * 0.27 + size * 0.85);
+      ctx.fillStyle = '#9fdcee'; ctx.fillText(b.sub, W / 2, H * 0.27 + size * 0.85);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // virtual sticks
+  if (opt.touchUI && playing) {
+    drawStick(input.move, W * 0.2, '#bfeaff');
+    drawStick(input.aim, W * 0.8, '#ffd9a8');
+  }
+}

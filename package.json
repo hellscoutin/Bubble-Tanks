@@ -1,0 +1,15 @@
+{
+  "name": "fizz-frontier",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Fizz Frontier: a bubble arena twin-stick shooter, built into one self-contained HTML file.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/units.mjs && node test/stats-parity.mjs && node test/smoke.mjs",
+    "check": "node build.mjs --check && npm test"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

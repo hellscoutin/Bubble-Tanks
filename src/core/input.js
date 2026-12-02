@@ -1,0 +1,15 @@
+// Input and option state. The browser input layer (ui/input.js) writes it; the simulation reads it; the
+// headless test's bot writes it directly.
+export const MOVE_DZ = 0.12;             // move-stick deadzone, fraction of stick travel
+export const TAP_MS = 180, TAP_PX = 14;  // a quick, still tap on the aim side is a dash
+export const STICK_R = 54;               // virtual stick travel, CSS px
+
+export const opt = { touchUI: false, auto: false, autoUp: true, vibrate: true };
+
+export const input = {
+  keys: {}, mouseX: 640, mouseY: 360, mouseDown: false, last: 'mouse',
+  move: null, aim: null, dashQueued: false
+};
+export function resetInput() {
+  input.keys = {}; input.mouseDown = false; input.move = null; input.aim = null; input.dashQueued = false;
+}
