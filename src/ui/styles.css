@@ -236,6 +236,14 @@ body.touch .hbtn.od { display: none; }
 #startRow { display: flex; justify-content: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .btn.daily { background: linear-gradient(180deg, #ffe9a8, #ffb347); color: #2a1c00; box-shadow: 0 5px 14px rgba(255,179,71,.35), inset 0 1px 0 rgba(255,255,255,.6); }
 #dailyLine { margin: 6px 0 0; font-size: 12px; }
+.diffChip { display: block; margin: 8px auto 0; background: rgba(4,16,26,.5); border: 1px solid rgba(160,210,255,.22); border-radius: 12px; color: var(--dim);
+  font: inherit; font-size: 12px; letter-spacing: .04em; padding: 4px 12px; cursor: pointer; }
+.diffChip b { font-weight: 800; letter-spacing: .06em; }
+.diffChip .chg { color: #8fd6ff; text-decoration: underline; margin-left: 4px; }
+.diffChip:hover { border-color: rgba(160,210,255,.5); }
+.setRow.custom { padding-left: 14px; border-left: 2px solid rgba(201,166,255,.35); }
+.setRow.info .setC { flex: 1 1 60%; }
+.setInfo { font-size: 12.5px; color: #cfe8ff; line-height: 1.45; text-align: right; }
 .opt.mini { margin-top: 8px; padding: 5px 10px; font-size: 11px; }
 .chs.locked { opacity: .5; cursor: default; }
 .chs.locked .cn i { filter: grayscale(1); }
@@ -282,3 +290,4 @@ body.touch .hbtn.od { display: none; }
 #setFoot .btn { margin: 0; padding: 9px 14px; font-size: 12px; }
 @media (max-width: 560px) { .setRow { flex-direction: column; align-items: stretch; } .setC { align-self: flex-start; } }
 body.touch #btnSetBack kbd { display: none; }
+@media (max-width: 560px) { .setInfo { text-align: left; } .setRow.info .setC { flex: none; } }

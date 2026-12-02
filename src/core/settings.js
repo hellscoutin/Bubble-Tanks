@@ -3,14 +3,26 @@
 // and listeners on 'settingChanged' apply values to the game.
 import { load, store, remove } from './storage.js';
 import { emit } from './events.js';
+import { DIFF_FIELDS, DIFF_IDS, DIFF_NAMES, CUSTOM_MIN, CUSTOM_MAX, CUSTOM_STEP, difficultyRecord } from '../data/difficulty.js';
 
 export const SETTINGS_KEY = 'ff_settings';
 
-// type: choice (values [[value, label]]), toggle, slider (min/max/step), or action (a button, not stored).
+// type: choice (values [[value, label]]), toggle, slider (min/max/step), action (a button) or info (a read-only
+// line the screen fills in); actions and info lines aren't stored.
 // def: a value, or a function of the device ({ coarse, reducedMotion }).
-// where: screens that show it ('menu' start screen, 'pause' mid-run). nextRun: takes effect from the next run.
+// where: screens it can be changed on ('menu' start screen, 'pause' mid-run). nextRun: takes effect from the next
+// run. custom: one of the Custom difficulty sliders, shown only while Custom is chosen.
 export const SECTIONS = ['Gameplay', 'Controls', 'Audio', 'Feedback', 'Display', 'Progress'];
+// The Custom difficulty sliders, one per difficulty field (data/difficulty.js).
+const CUSTOM_SLIDERS = DIFF_FIELDS.map(f => ({
+  id: 'diff_' + f.key, field: f.key, section: 'Gameplay', label: f.label, type: 'slider', def: 1, min: CUSTOM_MIN, max: CUSTOM_MAX, step: CUSTOM_STEP,
+  fmt: v => '×' + v.toFixed(2), help: f.help, custom: true, where: ['menu']
+}));
 export const SETTINGS = [
+  { id: 'difficulty', section: 'Gameplay', label: 'Difficulty', type: 'choice', def: 'standard', where: ['menu'],
+    values: DIFF_IDS.map(id => [id, DIFF_NAMES[id]]), help: 'Set before a run. Daily runs always use Standard.' },
+  ...CUSTOM_SLIDERS,
+  { id: 'diffSummary', section: 'Gameplay', label: 'This difficulty', type: 'info' },
   { id: 'levelUp', section: 'Gameplay', label: 'Level-up picks', type: 'choice', def: 'quick',
     values: [['quick', 'Quick cards'], ['full', 'Full tree'], ['off', 'Off']],
     help: 'Quick cards let you pick an upgrade without pausing; the full tree pauses.' },
@@ -41,6 +53,7 @@ export const SETTINGS = [
     help: 'Locks the unlockable chassis again and clears the goals reached.' },
   { id: 'clearDaily', section: 'Progress', label: 'Clear daily-run bests', type: 'action', button: 'Clear', confirm: true, where: ['menu'] }
 ];
+export function isStored(s) { return s.type === 'choice' || s.type === 'toggle' || s.type === 'slider'; }
 export const BY_ID = {};
 for (const s of SETTINGS) BY_ID[s.id] = s;
 
@@ -52,7 +65,7 @@ export function defaultOf(id) { const s = BY_ID[id]; return typeof s.def === 'fu
 // Clamp or reject a value for a setting; returns the value to store, or undefined if it isn't valid.
 export function validate(id, v) {
   const s = BY_ID[id];
-  if (!s || s.type === 'action') return undefined;
+  if (!s || !isStored(s)) return undefined;
   if (s.type === 'toggle') return typeof v === 'boolean' ? v : undefined;
   if (s.type === 'choice') { for (const [val] of s.values) if (val === v) return val; return undefined; }
   if (s.type === 'slider') {
@@ -86,7 +99,7 @@ export function initSettings(device) {
   try { saved = JSON.parse(load(SETTINGS_KEY) || 'null'); } catch (e) { saved = null; }
   const migrating = !saved || typeof saved !== 'object';
   for (const s of SETTINGS) {
-    if (s.type === 'action') continue;
+    if (!isStored(s)) continue;
     let v = migrating ? (LEGACY[s.id] ? LEGACY[s.id]() : undefined) : saved[s.id];
     v = validate(s.id, v);
     values[s.id] = v === undefined ? defaultOf(s.id) : v;
@@ -106,10 +119,11 @@ export function setSetting(id, v) {
   if (changed) emit('settingChanged', id, ok);
   return true;
 }
-// Back to defaults: every setting, or one section's.
-export function resetSettings(section) {
+// Back to defaults: every setting, or one section's. keep(s), if given, returns true for settings to leave alone
+// (the Settings screen keeps menu-only ones mid-run).
+export function resetSettings(section, keep) {
   for (const s of SETTINGS) {
-    if (s.type === 'action' || (section && s.section !== section)) continue;
+    if (!isStored(s) || (section && s.section !== section) || (keep && keep(s))) continue;
     const d = defaultOf(s.id), changed = values[s.id] !== d;
     values[s.id] = d;
     if (changed) emit('settingChanged', s.id, d);
@@ -118,3 +132,10 @@ export function resetSettings(section) {
 }
 export function isDefault(id) { return getSetting(id) === defaultOf(id); }
 export function allSettings() { return Object.assign({}, values); }
+
+// The difficulty record the next run would use, from the saved choice and Custom sliders.
+export function chosenDifficulty() {
+  const custom = {};
+  for (const s of CUSTOM_SLIDERS) custom[s.field] = getSetting(s.id);
+  return difficultyRecord(getSetting('difficulty'), custom);
+}

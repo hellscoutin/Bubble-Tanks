@@ -21,6 +21,10 @@ paths, with evolutions, mutations, fusions and eight chassis. Plays with mouse a
 - **Waves:** formations (stream, pincer, encircle), a build-up / steady / mini-boss / peak / guardian curve in
   each sector, and gentle adaptive pacing. Enemies lead their shots as waves climb, swarmers surround, only a few
   telegraphed attacks wind up at once, and elites sidestep shots.
+- **Difficulty:** Chill, Standard, Veteran, or Custom (seven sliders: XP gain, enemy HP, damage taken, enemy
+  speed, time between spawns, wave size, boss HP). The score multiplier follows from those values (Chill ×0.6,
+  Veteran ×1.5), so easier settings never score more. Bests are kept per difficulty; daily runs are always
+  Standard.
 - **Settings:** one screen (start menu, pause menu, or O) with tabs for gameplay, controls, audio, feedback,
   display and progress; saved in the browser, with per-section and full reset.
 - **Feel:** squash and wobble on impacts, trauma-based screen shake with a directional kick (FULL / LOW / OFF;
@@ -39,6 +43,7 @@ The game is written as ES modules in `src/` and bundled into that single file.
 npm install        # once: installs esbuild
 npm run build      # src/ -> dist/index.html and index.html
 npm test           # unit checks, stat parity, headless 20-wave smoke test
+node test/smoke.mjs --diff veteran --seed-base 5000   # smoke on another difficulty and seeds
 npm run check      # also fails if the committed HTML is out of date
 ```
 
@@ -51,7 +56,7 @@ source change.
 src/
   main.js        browser entry: wiring and the fixed-timestep loop
   core/          math, seeded RNG, event bus, pools, spatial grid, input/view state, storage, settings schema
-  data/          stats, upgrade paths, mutations, chassis, constants (declarative)
+  data/          stats, upgrade paths, mutations, chassis, difficulty presets, constants (declarative)
   sim/           the simulation; runs in Node with no DOM
     enemies/     one file per enemy archetype (stats, AI, drawing, telegraph, on-death)
     effects/     build behaviour, registered on hooks (onTick, onFire, onHit, onKill, onHurt, onDash, ...)
@@ -60,7 +65,8 @@ src/
   ui/            DOM HUD, menus, input wiring, styles, HTML template
   meta/          daily-run seeding and chassis-unlock rules (pure)
   assets/        PWA icons; sw.js is the service-worker template
-test/            units, stats parity against the original recalc(), content / systems / stretch scenarios, smoke test
+test/            units, settings, difficulty, stats parity against the original recalc(), content / systems / stretch
+                 scenarios, smoke test
 build.mjs        esbuild bundle + inline into the HTML template; writes manifest, versioned sw.js and icons
 ```
 

@@ -36,12 +36,14 @@ import { updateOD } from './overdrive.js';
 import { cam, screenToWorldX, screenToWorldY } from '../core/view.js';
 import { chassisById } from '../data/chassis.js';
 import { modRecord } from '../data/modifiers.js';
+import { STANDARD } from '../data/difficulty.js';
 
 function notDead(o) { return !o.dead; }
 function alive(o) { return o.life > 0; }
 
-// Start a run. `seed` makes it reproducible; omitted, a fresh one is drawn.
-export function newGame(chassisId, seed) {
+// Start a run. `seed` makes it reproducible; omitted, a fresh one is drawn. opts.diff: the difficulty record
+// (data/difficulty.js), fixed for the run; Standard if omitted.
+export function newGame(chassisId, seed, opts) {
   const ch = chassisById(chassisId);
   if (G) recycle(G);
   resetIds();
@@ -50,7 +52,7 @@ export function newGame(chassisId, seed) {
   setGame({
     seed: s, time: 0, wave: 0, sector: 1, waveState: 'inter', interT: 1.2, queue: [], spawnT: 0, waveTotal: 1, waveStart: 0,
     enemies: [], bullets: [], ebullets: [], pickups: [], parts: [], texts: [], allies: [], hazards: [], lure: null,
-    mod: modRecord(null), modId: '', modSector: 0, modOffer: null, modsOn: true, daily: '',
+    mod: modRecord(null), modId: '', modSector: 0, modOffer: null, modsOn: true, daily: '', diff: (opts && opts.diff) || STANDARD,
     warp: 1, warpT: 0, tetherK: 1, tokens: 0, slotSeq: 0, dirK: 1, spawnMul: 1, trauma: 0, kickX: 0, kickY: 0, hurtArcs: [],
     ehazards: [], shards: [], bosses: [], bossTitle: '', bossMax: 0, bossPhase: 0, bossGuardian: false,
     score: 0, kills: 0, shake: 0, shx: 0, shy: 0, flash: 0, banner: null,

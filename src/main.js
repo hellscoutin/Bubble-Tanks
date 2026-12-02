@@ -16,7 +16,8 @@ import { initCanvas, onResize } from './render/canvas.js';
 import { render } from './render/index.js';
 import { attachAudio } from './fx/audio.js';
 import { attachJuice, tickJuice } from './fx/juice.js';
-import { getSetting, setSetting, resetSettings } from './core/settings.js';
+import { getSetting, setSetting, resetSettings, chosenDifficulty } from './core/settings.js';
+import { difficultyRecord } from './data/difficulty.js';
 import { openSettings, closeSettings } from './ui/settings.js';
 import { toggleFullscreen } from './ui/menus.js';
 import { triggerOD, odPath, OVERDRIVES } from './sim/overdrive.js';
@@ -90,7 +91,7 @@ if (location.hash.indexOf('debug') >= 0) {
     input, opt, view, grid, PATHS, MUTS, CHASSIS, NODE, ENEMY, STEP, effectIds,
     step, tick, render: () => render(G, 1, ui.state === 'play'), newGame,
     gainXp, startWave, hurtPlayer, spawnEnemy, spawnShot, dropPickup, applyRecalc, buildInfo,
-    getSetting, setSetting, resetSettings, openSettings, closeSettings, toggleFullscreen,
+    getSetting, setSetting, resetSettings, openSettings, closeSettings, toggleFullscreen, chosenDifficulty, difficultyRecord,
     triggerOD, odPath, OVERDRIVES, chooseSectorMod, pickSectorMod, openModPicker, startDaily, utcDate, dailySeed, dailyChassis, meta, checkUnlocks,
     startGame, pauseGame, resumeGame, toMenu, openUpgrades, pickMutation, buyNode: buyNodeUI, setChassis, el
   };

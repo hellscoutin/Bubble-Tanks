@@ -245,6 +245,14 @@ body.touch .hbtn.od { display: none; }
 #startRow { display: flex; justify-content: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .btn.daily { background: linear-gradient(180deg, #ffe9a8, #ffb347); color: #2a1c00; box-shadow: 0 5px 14px rgba(255,179,71,.35), inset 0 1px 0 rgba(255,255,255,.6); }
 #dailyLine { margin: 6px 0 0; font-size: 12px; }
+.diffChip { display: block; margin: 8px auto 0; background: rgba(4,16,26,.5); border: 1px solid rgba(160,210,255,.22); border-radius: 12px; color: var(--dim);
+  font: inherit; font-size: 12px; letter-spacing: .04em; padding: 4px 12px; cursor: pointer; }
+.diffChip b { font-weight: 800; letter-spacing: .06em; }
+.diffChip .chg { color: #8fd6ff; text-decoration: underline; margin-left: 4px; }
+.diffChip:hover { border-color: rgba(160,210,255,.5); }
+.setRow.custom { padding-left: 14px; border-left: 2px solid rgba(201,166,255,.35); }
+.setRow.info .setC { flex: 1 1 60%; }
+.setInfo { font-size: 12.5px; color: #cfe8ff; line-height: 1.45; text-align: right; }
 .opt.mini { margin-top: 8px; padding: 5px 10px; font-size: 11px; }
 .chs.locked { opacity: .5; cursor: default; }
 .chs.locked .cn i { filter: grayscale(1); }
@@ -291,6 +299,7 @@ body.touch .hbtn.od { display: none; }
 #setFoot .btn { margin: 0; padding: 9px 14px; font-size: 12px; }
 @media (max-width: 560px) { .setRow { flex-direction: column; align-items: stretch; } .setC { align-self: flex-start; } }
 body.touch #btnSetBack kbd { display: none; }
+@media (max-width: 560px) { .setInfo { text-align: left; } .setRow.info .setC { flex: none; } }
 </style>
 </head>
 <body>
@@ -335,6 +344,7 @@ body.touch #btnSetBack kbd { display: none; }
     <div class="secT">CHOOSE YOUR CHASSIS</div>
     <div id="chassisGrid"></div>
     <div id="startRow"><button class="btn" id="btnPlay">DIVE IN</button><button class="btn daily" id="btnDaily">DAILY RUN</button><button class="btn alt" id="btnSettings">SETTINGS</button></div>
+    <button class="diffChip" id="diffLine" title="Change difficulty in Settings"></button>
     <div class="sub" id="dailyLine"></div>
     <div class="keys">
       <div id="keysDesk"><b>DESKTOP</b><kbd>WASD</kbd> move · mouse aim · click fire · <kbd>Space</kbd> dash · <kbd>Q</kbd> overdrive<br><kbd>E</kbd> upgrade tree · <kbd>1</kbd>–<kbd>3</kbd> quick picks · <kbd>O</kbd> settings · <kbd>F</kbd> auto-fire · <kbd>P</kbd> pause · <kbd>M</kbd> mute</div>
@@ -467,6 +477,7 @@ body.touch #btnSetBack kbd { display: none; }
       "modTitle",
       "btnDaily",
       "dailyLine",
+      "diffLine",
       "ovSettings",
       "setTabs",
       "setBody",
@@ -2300,8 +2311,8 @@ body.touch #btnSetBack kbd { display: none; }
       e.mass *= 1.8;
     }
     if (d.init) d.init(e, sc);
-    e.hp *= G.player.s.enemyHp * G.mod.hp;
-    e.spd *= G.mod.spd;
+    e.hp *= G.player.s.enemyHp * G.mod.hp * (d.boss ? G.diff.bossHp : G.diff.enemyHp);
+    e.spd *= G.mod.spd * G.diff.enemySpd;
     e.maxHp = e.hp;
     if (opts) {
       if (opts.hpScale) {
@@ -2485,7 +2496,7 @@ body.touch #btnSetBack kbd { display: none; }
   }
   function nearestEnemy(x, y, maxD, exclude) {
     const c = grid.query(x, y, maxD, pushBuf(), GRID_PAD);
-    let best2 = null, bd = maxD * maxD;
+    let best = null, bd = maxD * maxD;
     for (let i = 0; i < c.length; i++) {
       const e = c[i];
       if (e.dead) continue;
@@ -2493,11 +2504,11 @@ body.touch #btnSetBack kbd { display: none; }
       const dx = e.x - x, dy = e.y - y, d = dx * dx + dy * dy;
       if (d < bd) {
         bd = d;
-        best2 = e;
+        best = e;
       }
     }
     popBuf();
-    return best2;
+    return best;
   }
   function enemiesNear(x, y, maxD) {
     const c = grid.query(x, y, maxD, pushBuf(), GRID_PAD), out = [], m2 = maxD * maxD;
@@ -2574,7 +2585,7 @@ body.touch #btnSetBack kbd { display: none; }
     e.dead = true;
     const p = G.player, s = p.s;
     G.kills++;
-    G.score += Math.round(e.xp * 10 * G.mod.score);
+    G.score += Math.round(e.xp * 10 * G.mod.score * G.diff.score);
     emit("enemyKilled", e);
     const xp = e.xp * (e.elite ? 1 + 0.5 * p.up.bounty : 1);
     const orbs = clamp(Math.ceil(xp / 3), 1, 6);
@@ -2658,7 +2669,7 @@ body.touch #btnSetBack kbd { display: none; }
   function hurtPlayer(dmg, sx, sy) {
     const p = G.player, s = p.s;
     if (G.dead || p.invuln > 0 || p.mercy > 0) return false;
-    dmg *= s.dmgTaken * guardK(p) * G.mod.taken;
+    dmg *= s.dmgTaken * guardK(p) * G.mod.taken * G.diff.enemyDmg;
     p.shieldDelay = 3.2;
     p.mercy = MERCY;
     const taken = dmg;
@@ -2691,7 +2702,7 @@ body.touch #btnSetBack kbd { display: none; }
   function gainXp(v, raw) {
     const p = G.player;
     let leveled = false;
-    p.xp += raw ? v : v * p.s.xpMult * G.mod.xp * (odActive(p, "salv") ? 2 : 1);
+    p.xp += raw ? v : v * p.s.xpMult * G.mod.xp * G.diff.xp * (odActive(p, "salv") ? 2 : 1);
     while (p.xp >= p.xpNext) {
       p.xp -= p.xpNext;
       p.level++;
@@ -2790,15 +2801,15 @@ body.touch #btnSetBack kbd { display: none; }
   };
   var CHASSIS_LINE = { scout: "ord", gunner: "ord", bulwark: "hull", skimmer: "thr", tinker: "hang", sparker: "volt", alchemist: "alch", gambler: "salv" };
   function odPath(p) {
-    let best2 = null, bv = 0;
+    let best = null, bv = 0;
     for (const P of PATHS) {
       const v = pathPoints(p, P);
       if (v > bv) {
         bv = v;
-        best2 = P.id;
+        best = P.id;
       }
     }
-    return best2 || CHASSIS_LINE[p.chassis.id] || "ord";
+    return best || CHASSIS_LINE[p.chassis.id] || "ord";
   }
   function odActive(p, kind) {
     return p.odT > 0 && (!kind || p.odKind === kind);
@@ -2900,6 +2911,66 @@ body.touch #btnSetBack kbd { display: none; }
     return r;
   }
 
+  // src/data/difficulty.js
+  var DIFF_FIELDS = [
+    { key: "xp", label: "XP gain", help: "Higher levels you up faster (and lowers the score).", w: -0.25 },
+    { key: "enemyHp", label: "Enemy HP", w: 0.5 },
+    { key: "enemyDmg", label: "Damage taken", w: 0.5 },
+    { key: "enemySpd", label: "Enemy speed", w: 0.75 },
+    { key: "spawn", label: "Time between spawns", help: "Lower brings each wave in faster.", w: -0.35 },
+    { key: "budget", label: "Wave size", w: 0.35 },
+    { key: "bossHp", label: "Boss HP", w: 0.1 }
+  ];
+  var CUSTOM_MIN = 0.5;
+  var CUSTOM_MAX = 2;
+  var CUSTOM_STEP = 0.05;
+  var SCORE_MIN = 0.25;
+  var SCORE_MAX = 3;
+  var PRESETS = {
+    chill: { name: "Chill", xp: 1.25, enemyHp: 0.75, enemyDmg: 0.7, enemySpd: 0.95, spawn: 1.15, budget: 0.9, bossHp: 0.8 },
+    standard: { name: "Standard", xp: 1, enemyHp: 1, enemyDmg: 1, enemySpd: 1, spawn: 1, budget: 1, bossHp: 1 },
+    veteran: { name: "Veteran", xp: 0.9, enemyHp: 1.3, enemyDmg: 1.25, enemySpd: 1.08, spawn: 0.9, budget: 1.1, bossHp: 1.25 }
+  };
+  var DIFF_IDS = ["chill", "standard", "veteran", "custom"];
+  var DIFF_NAMES = { chill: "Chill", standard: "Standard", veteran: "Veteran", custom: "Custom" };
+  var DIFF_COLORS = { chill: "#7fe0b0", standard: "#cfe8ff", veteran: "#ff8a6a", custom: "#c9a6ff" };
+  function clampCustom(v) {
+    const n = typeof v === "number" && Number.isFinite(v) ? v : 1;
+    const k = Math.round((Math.min(CUSTOM_MAX, Math.max(CUSTOM_MIN, n)) - CUSTOM_MIN) / CUSTOM_STEP);
+    return +(CUSTOM_MIN + k * CUSTOM_STEP).toFixed(4);
+  }
+  function scoreFor(r) {
+    let l = 0;
+    for (const f of DIFF_FIELDS) l += f.w * Math.log(r[f.key]);
+    const k = Math.exp(l);
+    return Math.min(SCORE_MAX, Math.max(SCORE_MIN, Math.round(k * 20) / 20));
+  }
+  function toughnessOf(r) {
+    return r.enemyHp * r.enemyDmg;
+  }
+  function pressureOf(r) {
+    return r.budget * r.enemySpd / r.spawn;
+  }
+  function difficultyRecord(id, custom) {
+    const out = { id: "standard", name: "Standard" };
+    if (id === "custom") {
+      out.id = "custom";
+      out.name = "Custom";
+      for (const f of DIFF_FIELDS) out[f.key] = clampCustom(custom ? custom[f.key] : 1);
+    } else {
+      const p = PRESETS[id] || PRESETS.standard;
+      out.id = PRESETS[id] ? id : "standard";
+      out.name = p.name;
+      for (const f of DIFF_FIELDS) out[f.key] = p[f.key];
+    }
+    out.score = out.id === "standard" ? 1 : scoreFor(out);
+    return out;
+  }
+  var STANDARD = Object.freeze(difficultyRecord("standard"));
+  function bestKey(id) {
+    return "ff_best_" + (DIFF_IDS.indexOf(id) >= 0 ? id : "standard");
+  }
+
   // src/ui/hud.js
   var cache = {};
   var hudBottomDirty = true;
@@ -2978,6 +3049,7 @@ body.touch #btnSetBack kbd { display: none; }
     const pills = [];
     if (G.modId) pills.push(["#8fd6ff", MOD_BY_ID[G.modId].name.toUpperCase()]);
     if (G.daily) pills.push(["#ffb347", "DAILY " + G.daily]);
+    if (G.diff.id !== "standard") pills.push([DIFF_COLORS[G.diff.id], G.diff.name.toUpperCase() + (G.diff.id === "custom" ? " ×" + G.diff.score : "")]);
     if (act) pills.push(["#ffe27a", OVERDRIVES[p.odKind].name]);
     if (p.phoenixReady) pills.push(["#ffb347", "PHOENIX READY"]);
     if (p.adrenOn) pills.push(["#ff8a8a", "ADRENALINE"]);
@@ -3907,16 +3979,16 @@ body.touch #btnSetBack kbd { display: none; }
   var HOARD_GROW = 30;
   var JACKPOT_K = 1.5;
   function nearestOrb(e) {
-    let best2 = null, bd = 650 * 650;
+    let best = null, bd = 650 * 650;
     for (const k of G.pickups) {
       if (k.dead || k.vac || k.kind !== "xp" && k.kind !== "prism") continue;
       const d = (k.x - e.x) ** 2 + (k.y - e.y) ** 2;
       if (d < bd) {
         bd = d;
-        best2 = k;
+        best = k;
       }
     }
-    return best2;
+    return best;
   }
   defineEnemy({
     id: "hoarder",
@@ -5581,7 +5653,7 @@ body.touch #btnSetBack kbd { display: none; }
     for (let i = 0; i < G.pickups.length; i++) G.pickups[i].vac = false;
     const isBoss = w % 5 === 0, mini = w % 5 === 3 ? MINI_BOSSES[(G.sector - 1) % MINI_BOSSES.length] : null;
     const pos = (w - 1) % 5, curve = SECTOR_CURVE[pos];
-    let budget = (4 + w * 3.4 + G.sector * 1.5) * curve.budget * G.dirK;
+    let budget = (4 + w * 3.4 + G.sector * 1.5) * curve.budget * G.dirK * G.diff.budget;
     if (isBoss) budget *= 0.55;
     else if (mini) budget *= 0.7;
     G.spawnMul = curve.interval / G.dirK;
@@ -5693,15 +5765,15 @@ body.touch #btnSetBack kbd { display: none; }
       if (G.spawnT <= 0 && G.enemies.length < cap) {
         spawnFromQueue();
         const hurt = G.player.hp < G.player.s.maxHp * 0.25 ? 1.25 : 1;
-        G.spawnT = Math.max(0.28, 1.25 - G.wave * 0.055) * rand(0.8, 1.2) * G.spawnMul * hurt;
+        G.spawnT = Math.max(0.28, 1.25 - G.wave * 0.055) * rand(0.8, 1.2) * G.spawnMul * hurt * G.diff.spawn;
       }
       if (G.enemies.length === 0 && G.spawnT > 0.5) G.spawnT = 0.5;
     } else if (G.enemies.length === 0) {
       G.waveState = "inter";
       G.interT = G.wave % 5 === 0 ? 4 : 2.6;
       directorUpdate(G.time - G.waveStart);
-      const p = G.player, s = p.s, info = { sub: "+" + 50 * G.wave + " score · hull patched" };
-      G.score += 50 * G.wave;
+      const bonus = Math.round(50 * G.wave * G.diff.score), p = G.player, s = p.s, info = { sub: "+" + bonus + " score · hull patched" };
+      G.score += bonus;
       heal(s.maxHp * (0.12 + s.waveHeal));
       const hs = active.onWaveClear;
       for (let i = 0; i < hs.length; i++) hs[i].onWaveClear(info);
@@ -5883,18 +5955,18 @@ body.touch #btnSetBack kbd { display: none; }
       );
       let guard = 0;
       while (!b.dead && guard++ < 12) {
-        let best2 = null, bt = 2;
+        let best = null, bt = 2;
         for (let j = 0; j < c.length; j++) {
           const e2 = c[j];
           if (e2.dead) continue;
           const rr = e2.r + b.r;
           if (segDist2(ox, oy, mx, my, e2.x, e2.y) < rr * rr && SEG.t < bt && b.hit.indexOf(e2.id) < 0) {
             bt = SEG.t;
-            best2 = e2;
+            best = e2;
           }
         }
-        if (!best2) break;
-        const e = best2, hx = ox + mx * bt, hy = oy + my * bt, sl = Math.hypot(b.vx, b.vy) || 1;
+        if (!best) break;
+        const e = best, hx = ox + mx * bt, hy = oy + my * bt, sl = Math.hypot(b.vx, b.vy) || 1;
         b.hit.push(e.id);
         burst(hx, hy, "#dff8ff", 3, 110, 2);
         playerHit(e, b.dmg, b.vx / sl * b.knock, b.vy / sl * b.knock, src);
@@ -6087,7 +6159,7 @@ body.touch #btnSetBack kbd { display: none; }
   function alive(o) {
     return o.life > 0;
   }
-  function newGame(chassisId2, seed) {
+  function newGame(chassisId2, seed, opts) {
     const ch = chassisById(chassisId2);
     if (G) recycle(G);
     resetIds();
@@ -6119,6 +6191,7 @@ body.touch #btnSetBack kbd { display: none; }
       modOffer: null,
       modsOn: true,
       daily: "",
+      diff: opts && opts.diff || STANDARD,
       warp: 1,
       warpT: 0,
       tetherK: 1,
@@ -6431,7 +6504,34 @@ body.touch #btnSetBack kbd { display: none; }
   // src/core/settings.js
   var SETTINGS_KEY = "ff_settings";
   var SECTIONS = ["Gameplay", "Controls", "Audio", "Feedback", "Display", "Progress"];
+  var CUSTOM_SLIDERS = DIFF_FIELDS.map((f) => ({
+    id: "diff_" + f.key,
+    field: f.key,
+    section: "Gameplay",
+    label: f.label,
+    type: "slider",
+    def: 1,
+    min: CUSTOM_MIN,
+    max: CUSTOM_MAX,
+    step: CUSTOM_STEP,
+    fmt: (v) => "×" + v.toFixed(2),
+    help: f.help,
+    custom: true,
+    where: ["menu"]
+  }));
   var SETTINGS = [
+    {
+      id: "difficulty",
+      section: "Gameplay",
+      label: "Difficulty",
+      type: "choice",
+      def: "standard",
+      where: ["menu"],
+      values: DIFF_IDS.map((id) => [id, DIFF_NAMES[id]]),
+      help: "Set before a run. Daily runs always use Standard."
+    },
+    ...CUSTOM_SLIDERS,
+    { id: "diffSummary", section: "Gameplay", label: "This difficulty", type: "info" },
     {
       id: "levelUp",
       section: "Gameplay",
@@ -6530,6 +6630,9 @@ body.touch #btnSetBack kbd { display: none; }
     },
     { id: "clearDaily", section: "Progress", label: "Clear daily-run bests", type: "action", button: "Clear", confirm: true, where: ["menu"] }
   ];
+  function isStored(s) {
+    return s.type === "choice" || s.type === "toggle" || s.type === "slider";
+  }
   var BY_ID = {};
   for (const s of SETTINGS) BY_ID[s.id] = s;
   var env = { coarse: false, reducedMotion: false };
@@ -6540,7 +6643,7 @@ body.touch #btnSetBack kbd { display: none; }
   }
   function validate(id, v) {
     const s = BY_ID[id];
-    if (!s || s.type === "action") return void 0;
+    if (!s || !isStored(s)) return void 0;
     if (s.type === "toggle") return typeof v === "boolean" ? v : void 0;
     if (s.type === "choice") {
       for (const [val] of s.values) if (val === v) return val;
@@ -6600,7 +6703,7 @@ body.touch #btnSetBack kbd { display: none; }
     }
     const migrating = !saved2 || typeof saved2 !== "object";
     for (const s of SETTINGS) {
-      if (s.type === "action") continue;
+      if (!isStored(s)) continue;
       let v = migrating ? LEGACY[s.id] ? LEGACY[s.id]() : void 0 : saved2[s.id];
       v = validate(s.id, v);
       values[s.id] = v === void 0 ? defaultOf(s.id) : v;
@@ -6623,9 +6726,9 @@ body.touch #btnSetBack kbd { display: none; }
     if (changed) emit("settingChanged", id, ok);
     return true;
   }
-  function resetSettings(section) {
+  function resetSettings(section, keep) {
     for (const s of SETTINGS) {
-      if (s.type === "action" || section && s.section !== section) continue;
+      if (!isStored(s) || section && s.section !== section || keep && keep(s)) continue;
       const d = defaultOf(s.id), changed = values[s.id] !== d;
       values[s.id] = d;
       if (changed) emit("settingChanged", s.id, d);
@@ -6634,6 +6737,11 @@ body.touch #btnSetBack kbd { display: none; }
   }
   function isDefault(id) {
     return getSetting(id) === defaultOf(id);
+  }
+  function chosenDifficulty() {
+    const custom = {};
+    for (const s of CUSTOM_SLIDERS) custom[s.field] = getSetting(s.id);
+    return difficultyRecord(getSetting("difficulty"), custom);
   }
 
   // src/ui/meta.js
@@ -6904,6 +7012,7 @@ body.touch #btnSetBack kbd { display: none; }
   var tab = 0;
   var armed = null;
   var armT = 0;
+  var sliding = false;
   function applySetting(id, v) {
     switch (id) {
       case "levelUp":
@@ -6943,12 +7052,25 @@ body.touch #btnSetBack kbd { display: none; }
       case "unlockAll":
         if (deps) deps.renderChassis();
         break;
+      case "difficulty":
+        if (deps) deps.refreshDifficulty();
+        break;
       default:
+        if (BY_ID[id] && BY_ID[id].custom && deps) deps.refreshDifficulty();
         break;
     }
   }
   function applyAllSettings() {
-    for (const s of SETTINGS) if (s.type !== "action") applySetting(s.id, getSetting(s.id));
+    for (const s of SETTINGS) if (isStored(s)) applySetting(s.id, getSetting(s.id));
+  }
+  function fmtK(v) {
+    return "×" + String(Math.round(v * 100) / 100);
+  }
+  function difficultySummary() {
+    const d = chosenDifficulty();
+    let s = "Enemy toughness " + fmtK(toughnessOf(d)) + " · wave pressure " + fmtK(pressureOf(d)) + " · XP " + fmtK(d.xp) + "<br><b>Score " + fmtK(d.score) + "</b>";
+    if (ui.settingsFrom === "paused" && G && G.diff) s += "<br>This run: " + G.diff.name + (G.daily ? " (daily run)" : "") + ", score " + fmtK(G.diff.score);
+    return s;
   }
   function fsSupported() {
     return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
@@ -6957,7 +7079,9 @@ body.touch #btnSetBack kbd { display: none; }
     return !!(document.fullscreenElement || document.webkitFullscreenElement);
   }
   function visible(s) {
-    return !(s.id === "fullscreen" && !fsSupported());
+    if (s.id === "fullscreen" && !fsSupported()) return false;
+    if (s.custom && getSetting("difficulty") !== "custom") return false;
+    return true;
   }
   function lockedHere(s) {
     return s.where && s.where.indexOf(ui.settingsFrom === "paused" ? "pause" : "menu") < 0;
@@ -6978,6 +7102,7 @@ body.touch #btnSetBack kbd { display: none; }
     if (s.type === "slider") {
       return '<div class="sld"><input type="range" min="' + s.min + '" max="' + s.max + '" step="' + s.step + '" value="' + v + '" data-set="' + s.id + '" aria-label="' + s.label + '"' + dis + "><output>" + (s.fmt ? s.fmt(v) : v) + "</output></div>";
     }
+    if (s.type === "info") return '<div class="setInfo" id="info_' + s.id + '">' + (s.id === "diffSummary" ? difficultySummary() : "") + "</div>";
     const text = armed === s.id ? "Tap again to confirm" : s.id === "fullscreen" ? fsOn() ? "Exit fullscreen" : "Go fullscreen" : s.button;
     return '<button class="opt act' + (armed === s.id ? " armed" : "") + '" data-act="' + s.id + '"' + dis + ">" + text + "</button>";
   }
@@ -6985,13 +7110,13 @@ body.touch #btnSetBack kbd { display: none; }
     el.setTabs.innerHTML = SECTIONS.map((sec2, i) => '<button class="tab' + (i === tab ? " sel" : "") + '" role="tab" aria-selected="' + (i === tab) + '" data-stab="' + i + '">' + sec2.toUpperCase() + "</button>").join("");
     const sec = SECTIONS[tab];
     el.setBody.innerHTML = SETTINGS.filter((s) => s.section === sec && visible(s)).map((s) => {
-      const changed = s.type !== "action" && !isDefault(s.id);
+      const changed = isStored(s) && !isDefault(s.id);
       const notes = [];
       if (s.help) notes.push(s.help);
-      if (changed) notes.push("Default: " + (s.type === "choice" ? label(s, defaultOf(s.id)) : s.type === "slider" ? s.fmt ? s.fmt(defaultOf(s.id)) : defaultOf(s.id) : (s.invert ? !defaultOf(s.id) : defaultOf(s.id)) ? "On" : "Off"));
+      if (changed) notes.push("Default: " + (s.type === "choice" ? label(s, defaultOf(s.id)) : s.type === "slider" ? s.fmt ? s.fmt(defaultOf(s.id)) : defaultOf(s.id) : (s.invert ? !defaultOf(s.id) : defaultOf(s.id)) ? "On" : "Off") + ".");
       if (s.nextRun && ui.settingsFrom === "paused") notes.push("Applies from the next run.");
-      if (lockedHere(s)) notes.push("Available from the main menu.");
-      return '<div class="setRow' + (changed ? " changed" : "") + '"><div class="setL"><b>' + s.label + "</b>" + (notes.length ? "<span>" + notes.join(" ") + "</span>" : "") + '</div><div class="setC">' + control(s) + "</div></div>";
+      if (lockedHere(s) && !s.custom) notes.push("Available from the main menu.");
+      return '<div class="setRow' + (changed ? " changed" : "") + (s.custom ? " custom" : "") + (s.type === "info" ? " info" : "") + '"><div class="setL"><b>' + s.label + "</b>" + (notes.length ? "<span>" + notes.join(" ") + "</span>" : "") + '</div><div class="setC">' + control(s) + "</div></div>";
     }).join("");
     el.btnSetResetSec.textContent = "RESET " + sec.toUpperCase();
     el.btnSetResetAll.textContent = armed === "__all" ? "TAP AGAIN TO RESET ALL" : "RESET ALL TO DEFAULTS";
@@ -7014,6 +7139,9 @@ body.touch #btnSetBack kbd { display: none; }
       deps.showOnly("start");
       deps.setState("menu");
     }
+  }
+  function setSettingsTab(i) {
+    tab = Math.max(0, Math.min(SECTIONS.length - 1, i));
   }
   function settingsTab(d) {
     tab = (tab + d + SECTIONS.length) % SECTIONS.length;
@@ -7046,7 +7174,11 @@ body.touch #btnSetBack kbd { display: none; }
     on("settingChanged", (id, v) => {
       applySetting(id, v);
       deps.refreshOptions();
-      if (ui.state === "settings") renderSettings();
+      if (ui.state !== "settings") return;
+      if (sliding) {
+        const inf = document.getElementById("info_diffSummary");
+        if (inf) inf.innerHTML = difficultySummary();
+      } else renderSettings();
     });
     el.setTabs.addEventListener("click", (e) => {
       const b = e.target.closest ? e.target.closest("[data-stab]") : null;
@@ -7075,25 +7207,37 @@ body.touch #btnSetBack kbd { display: none; }
       const t = e.target;
       if (t.tagName !== "INPUT" || !t.getAttribute("data-set")) return;
       const s = BY_ID[t.getAttribute("data-set")];
-      setSetting(s.id, parseFloat(t.value));
+      sliding = true;
+      try {
+        setSetting(s.id, parseFloat(t.value));
+      } finally {
+        sliding = false;
+      }
       const out = t.parentNode.querySelector("output");
       if (out) out.textContent = s.fmt ? s.fmt(getSetting(s.id)) : getSetting(s.id);
     });
-    el.setBody.addEventListener("change", () => renderSettings());
+    el.setBody.addEventListener("change", (e) => {
+      const id = e.target.getAttribute ? e.target.getAttribute("data-set") : null, had = document.activeElement === e.target;
+      renderSettings();
+      if (id && had) {
+        const n = el.setBody.querySelector('input[data-set="' + id + '"]');
+        if (n) n.focus();
+      }
+    });
     $("btnSetBack").addEventListener("click", (e) => {
       e.preventDefault();
       closeSettings();
     });
     el.btnSetResetSec.addEventListener("click", (e) => {
       e.preventDefault();
-      resetSettings(SECTIONS[tab]);
+      resetSettings(SECTIONS[tab], lockedHere);
       sound("buy");
       renderSettings();
     });
     el.btnSetResetAll.addEventListener("click", (e) => {
       e.preventDefault();
       if (!arm("__all")) return;
-      resetSettings();
+      resetSettings(void 0, lockedHere);
       sound("buy");
       renderSettings();
     });
@@ -7130,6 +7274,8 @@ body.touch #btnSetBack kbd { display: none; }
   }
   function onKey(e, down) {
     const c = e.code;
+    const t = e.target;
+    if (t && t.tagName === "INPUT" && t.type === "range" && (c === "ArrowLeft" || c === "ArrowRight" || c === "ArrowUp" || c === "ArrowDown" || c === "Home" || c === "End")) return;
     if (c === "ArrowUp" || c === "ArrowDown" || c === "ArrowLeft" || c === "ArrowRight" || c === "Space" || c === "Tab") e.preventDefault();
     if (!down) {
       input.keys[c] = false;
@@ -7297,7 +7443,15 @@ body.touch #btnSetBack kbd { display: none; }
   // src/ui/menus.js
   var chassisId = chassisById(load("ff_chassis") || "scout").id;
   if (!chassisOpen(chassisId)) chassisId = "scout";
-  var best = parseInt(load("ff_best") || "0", 10) || 0;
+  function loadBest(id) {
+    return parseInt(load(bestKey(id)) || "0", 10) || 0;
+  }
+  (function migrateBest() {
+    const old = load("ff_best");
+    if (old === null) return;
+    if (load(bestKey("standard")) === null) store(bestKey("standard"), old);
+    remove("ff_best");
+  })();
   function setChassis(id) {
     chassisId = chassisById(id).id;
     store("ff_chassis", chassisId);
@@ -7360,7 +7514,7 @@ body.touch #btnSetBack kbd { display: none; }
   }
   function startGame(seed, daily) {
     initAudio();
-    newGame(daily ? dailyChassis(daily) : chassisId, seed);
+    newGame(daily ? dailyChassis(daily) : chassisId, seed, { diff: daily ? STANDARD : chosenDifficulty() });
     G.daily = daily || "";
     G.modsOn = daily ? true : opt.modsOn;
     startRunMeta();
@@ -7376,7 +7530,7 @@ body.touch #btnSetBack kbd { display: none; }
     G.banner = null;
     resetHud();
     renderChassis();
-    if (best > 0) el.bestLine.textContent = "Best score: " + best;
+    refreshDifficulty();
     showOnly("start");
     setState("menu");
   }
@@ -7396,11 +7550,8 @@ body.touch #btnSetBack kbd { display: none; }
   function gameOver() {
     if (ui.state === "over") return;
     resetInput();
-    const newBest = G.score > best;
-    if (newBest) {
-      best = G.score;
-      store("ff_best", String(best));
-    }
+    const dId = G.diff.id, best = loadBest(dId), newBest = G.score > best;
+    if (newBest) store(bestKey(dId), String(G.score));
     $("stScore").textContent = String(G.score);
     $("stWave").textContent = String(G.wave);
     $("stLevel").textContent = String(G.player.level);
@@ -7416,7 +7567,8 @@ body.touch #btnSetBack kbd { display: none; }
       od.textContent = "Daily run " + G.daily + " · " + (G.score > prev ? "new daily best!" : "daily best " + prev);
     } else od.textContent = "";
     const mc = mutCount(G.player);
-    $("overSub").textContent = (newBest ? "New best! " : "Best: " + best + " · ") + G.player.chassis.name + " → " + G.build.title + (mc ? " · " + mc + " mutation" + (mc > 1 ? "s" : "") : "");
+    const dTag = G.diff.id === "standard" ? "" : G.diff.name + " · ";
+    $("overSub").textContent = dTag + (newBest ? "New best! " : "Best: " + best + " · ") + G.player.chassis.name + " → " + G.build.title + (mc ? " · " + mc + " mutation" + (mc > 1 ? "s" : "") : "");
     showOnly("over");
     setState("over");
   }
@@ -7427,8 +7579,13 @@ body.touch #btnSetBack kbd { display: none; }
       html += '<button class="chs' + (C2.id === chassisId ? " on" : "") + (open ? "" : " locked") + '" data-ch="' + C2.id + '"><div class="cn"><i style="background:' + C2.color + '"></i>' + (open ? "" : "🔒 ") + C2.name.toUpperCase() + '</div><div class="cd">' + C2.desc + "</div>" + (open ? "" : '<div class="lockreq">' + UNLOCKS[C2.id].desc + "</div>") + "</button>";
     }
     el.chassisGrid.innerHTML = html;
-    const date = utcDate(), best2 = parseInt(load(dailyKey(date)) || "0", 10) || 0;
-    el.dailyLine.textContent = "Daily run " + date + " (UTC) · " + chassisById(dailyChassis(date)).name + " · same seed for everyone" + (best2 ? " · your best " + best2 : "");
+    const date = utcDate(), best = parseInt(load(dailyKey(date)) || "0", 10) || 0;
+    el.dailyLine.textContent = "Daily run " + date + " (UTC) · " + chassisById(dailyChassis(date)).name + " · Standard difficulty · same seed for everyone" + (best ? " · your best " + best : "");
+  }
+  function refreshDifficulty() {
+    const d = chosenDifficulty(), b = loadBest(d.id);
+    el.diffLine.innerHTML = 'Difficulty: <b style="color:' + DIFF_COLORS[d.id] + '">' + d.name.toUpperCase() + "</b>" + (d.id === "standard" ? "" : " · score ×" + d.score) + ' <span class="chg">change</span>';
+    el.bestLine.textContent = b > 0 ? "Best score (" + d.name + "): " + b : "";
   }
   function startDaily() {
     const d = utcDate();
@@ -7735,6 +7892,7 @@ body.touch #btnSetBack kbd { display: none; }
       showOnly,
       setState,
       renderChassis: refreshChassis,
+      refreshDifficulty,
       toggleFullscreen,
       resolveInputModes,
       resetProgress: () => {
@@ -7798,8 +7956,12 @@ body.touch #btnSetBack kbd { display: none; }
     });
     on("menuDue", onMenuDue);
     on("gameOver", gameOver);
+    bind("diffLine", () => {
+      setSettingsTab(0);
+      openSettings("menu");
+    });
     renderChassis();
-    if (best > 0) el.bestLine.textContent = "Best score: " + best;
+    refreshDifficulty();
   }
 
   // src/render/canvas.js
@@ -9314,6 +9476,8 @@ body.touch #btnSetBack kbd { display: none; }
       openSettings,
       closeSettings,
       toggleFullscreen,
+      chosenDifficulty,
+      difficultyRecord,
       triggerOD,
       odPath,
       OVERDRIVES,

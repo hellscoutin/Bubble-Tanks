@@ -12,8 +12,9 @@ import { chooseSectorMod } from '../sim/waves.js';
 import { utcDate, dailySeed, dailyChassis, dailyKey } from '../meta/daily.js';
 import { UNLOCKS } from '../meta/unlocks.js';
 import { meta, chassisOpen, startRunMeta, checkUnlocks, resetProgress } from './meta.js';
-import { openSettings, initSettingsUI } from './settings.js';
-import { getSetting, setSetting } from '../core/settings.js';
+import { openSettings, initSettingsUI, setSettingsTab } from './settings.js';
+import { getSetting, setSetting, chosenDifficulty } from '../core/settings.js';
+import { STANDARD, bestKey, DIFF_COLORS } from '../data/difficulty.js';
 import { keys, remove } from '../core/storage.js';
 import { resolveInputModes } from './input.js';
 import { addText, ring, sound } from '../sim/fx.js';
@@ -29,7 +30,14 @@ import { initAudio, isMuted, setMuted } from '../fx/audio.js';
 
 export let chassisId = chassisById(load('ff_chassis') || 'scout').id;
 if (!chassisOpen(chassisId)) chassisId = 'scout';
-let best = parseInt(load('ff_best') || '0', 10) || 0;
+// Best scores per difficulty (ff_best_<id>); the single ff_best from before difficulties was a Standard score.
+function loadBest(id) { return parseInt(load(bestKey(id)) || '0', 10) || 0; }
+(function migrateBest() {
+  const old = load('ff_best');
+  if (old === null) return;
+  if (load(bestKey('standard')) === null) store(bestKey('standard'), old);
+  remove('ff_best');
+})();
 export function setChassis(id) { chassisId = chassisById(id).id; store('ff_chassis', chassisId); renderChassis(); }
 
 /* ---------- screen state ---------- */
@@ -79,7 +87,8 @@ export function toggleFullscreen() {
 function resumeClock() { ui.resetClock = true; }
 export function startGame(seed, daily) {
   initAudio();
-  newGame(daily ? dailyChassis(daily) : chassisId, seed);
+  // difficulty is fixed for the run; daily runs always use Standard so everyone's scores compare
+  newGame(daily ? dailyChassis(daily) : chassisId, seed, { diff: daily ? STANDARD : chosenDifficulty() });
   G.daily = daily || '';
   G.modsOn = daily ? true : opt.modsOn;   // daily runs always offer sector modifiers
   startRunMeta();
@@ -95,7 +104,7 @@ export function toMenu() {
   G.banner = null;
   resetHud();
   renderChassis();
-  if (best > 0) el.bestLine.textContent = 'Best score: ' + best;
+  refreshDifficulty();
   showOnly('start'); setState('menu');
 }
 export function pauseGame() {
@@ -109,8 +118,9 @@ export function resumeGame() {
 export function gameOver() {
   if (ui.state === 'over') return;
   resetInput();
-  const newBest = G.score > best;
-  if (newBest) { best = G.score; store('ff_best', String(best)); }
+  // daily runs are Standard, so they count toward the Standard best too
+  const dId = G.diff.id, best = loadBest(dId), newBest = G.score > best;
+  if (newBest) store(bestKey(dId), String(G.score));
   $('stScore').textContent = String(G.score);
   $('stWave').textContent = String(G.wave);
   $('stLevel').textContent = String(G.player.level);
@@ -126,7 +136,8 @@ export function gameOver() {
     od.textContent = 'Daily run ' + G.daily + ' · ' + (G.score > prev ? 'new daily best!' : 'daily best ' + prev);
   } else od.textContent = '';
   const mc = mutCount(G.player);
-  $('overSub').textContent = (newBest ? 'New best! ' : 'Best: ' + best + ' · ') + G.player.chassis.name + ' → ' + G.build.title + (mc ? ' · ' + mc + ' mutation' + (mc > 1 ? 's' : '') : '');
+  const dTag = G.diff.id === 'standard' ? '' : G.diff.name + ' · ';
+  $('overSub').textContent = dTag + (newBest ? 'New best! ' : 'Best: ' + best + ' · ') + G.player.chassis.name + ' → ' + G.build.title + (mc ? ' · ' + mc + ' mutation' + (mc > 1 ? 's' : '') : '');
   showOnly('over'); setState('over');
 }
 
@@ -141,7 +152,14 @@ export function renderChassis() {
   }
   el.chassisGrid.innerHTML = html;
   const date = utcDate(), best = parseInt(load(dailyKey(date)) || '0', 10) || 0;
-  el.dailyLine.textContent = 'Daily run ' + date + ' (UTC) · ' + chassisById(dailyChassis(date)).name + ' · same seed for everyone' + (best ? ' · your best ' + best : '');
+  el.dailyLine.textContent = 'Daily run ' + date + ' (UTC) · ' + chassisById(dailyChassis(date)).name + ' · Standard difficulty · same seed for everyone' + (best ? ' · your best ' + best : '');
+}
+// The start screen's difficulty chip (under DIVE IN) and the best score for that difficulty.
+export function refreshDifficulty() {
+  const d = chosenDifficulty(), b = loadBest(d.id);
+  el.diffLine.innerHTML = 'Difficulty: <b style="color:' + DIFF_COLORS[d.id] + '">' + d.name.toUpperCase() + '</b>' +
+    (d.id === 'standard' ? '' : ' · score ×' + d.score) + ' <span class="chg">change</span>';
+  el.bestLine.textContent = b > 0 ? 'Best score (' + d.name + '): ' + b : '';
 }
 export function startDaily() { const d = utcDate(); startGame(dailySeed(d), d); }
 // Called when the sandbox setting or progress changes: keep the selection on an open chassis.
@@ -404,7 +422,7 @@ export function initMenus() {
   bind('btnMute', toggleMute);
   bind('btnSettings', () => openSettings('menu'));
   bind('btnSettingsP', () => openSettings('paused'));
-  initSettingsUI({ refreshOptions, showOnly, setState, renderChassis: refreshChassis, toggleFullscreen, resolveInputModes,
+  initSettingsUI({ refreshOptions, showOnly, setState, renderChassis: refreshChassis, refreshDifficulty, toggleFullscreen, resolveInputModes,
     resetProgress: () => { resetProgress(); refreshChassis(); }, clearDaily: clearDailyBests });
   bind('btnMutReroll', rerollMutation);
   bind('btnDaily', startDaily);
@@ -442,6 +460,7 @@ export function initMenus() {
   });
   on('menuDue', onMenuDue);
   on('gameOver', gameOver);
+  bind('diffLine', () => { setSettingsTab(0); openSettings('menu'); });
   renderChassis();
-  if (best > 0) el.bestLine.textContent = 'Best score: ' + best;
+  refreshDifficulty();
 }
