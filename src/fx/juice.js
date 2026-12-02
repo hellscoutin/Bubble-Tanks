@@ -12,6 +12,16 @@ function vibrate(ms) {
   try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* unsupported */ }
 }
 
+// Per real-time frame while playing: the low-integrity heartbeat quickens as integrity falls.
+let beatT = 0;
+export function tickJuice(dt) {
+  if (!G || G.dead) return;
+  const p = G.player, f = p.hp / p.s.maxHp;
+  if (f >= 0.3) { beatT = 0; return; }
+  beatT -= dt;
+  if (beatT <= 0) { sound('heart'); beatT = 0.45 + 0.9 * (f / 0.3); }
+}
+
 export function attachJuice() {
   on('enemyHit', (e, dmg, crit, shielded) => {
     const n = String(Math.max(1, Math.round(dmg)));
@@ -26,18 +36,26 @@ export function attachJuice() {
     ring(e.x, e.y, e.r * 1.9, e.line, 0.3);
     if (e.boss) { sound('boom'); shake(10); }
     else {
-      if (e.r > 30) { sound('boom'); shake(6); } else sound('pop', e.r);
+      if (e.r > 30) { sound('boom', 0, e.x); shake(6); } else sound('pop', e.r, e.x);
       if (e.elite) hitStop(0.07, 0.35);
     }
   });
 
-  on('playerHurt', (taken, dmg, absorbed) => {
+  on('playerHurt', (taken, dmg, absorbed, sx, sy) => {
     const p = G.player;
     if (taken >= 15) hitStop(0.05, 0.4);
     if (absorbed > 0) ring(p.x, p.y, p.r + 16, '#bff3ff', 0.22);
+    let kx = 0, ky = 0;
+    if (sx !== undefined) {
+      // a red arc at the screen edge points at where the hit came from; the view kicks away from it
+      const a = Math.atan2(sy - p.y, sx - p.x), k = Math.min(1, 0.35 + taken / 25);
+      G.hurtArcs.push({ a, t: 0.9, max: 0.9, k });
+      if (G.hurtArcs.length > 6) G.hurtArcs.shift();
+      kx = -Math.cos(a) * 9 * k; ky = -Math.sin(a) * 9 * k;
+    }
     if (dmg > 0) {
       G.flash = Math.max(G.flash, 0.28);
-      shake(4 + dmg * 0.35);
+      shake(4 + dmg * 0.35, kx, ky);
       addText(p.x, p.y - p.r - 10, '-' + Math.max(1, Math.round(dmg)), '#ff8a8a', 15);
       vibrate(dmg >= 15 ? 45 : 20);
     }
@@ -86,6 +104,9 @@ export function attachJuice() {
     vibrate(60);
   });
   on('enemyShieldBreak', (e) => { ring(e.x, e.y, e.r + 12, '#9fe8ff', 0.3); sound('freeze'); });
+
+  on('odReady', () => { sound('ready'); vibrate(30); });
+  on('overdrive', () => { sound('overdrive'); hitStop(0.05, 0.3); G.flash = Math.max(G.flash, 0.15); vibrate([30, 30, 60]); });
 
   on('dash', (p) => { ring(p.x, p.y, p.r + 22, '#bfeaff', 0.25); sound('dash'); });
   on('waveCleared', () => sound('wave'));

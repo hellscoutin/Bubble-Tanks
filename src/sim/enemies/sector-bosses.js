@@ -1,7 +1,7 @@
 // Sector guardians after the first: Hydra, Lighthouse and Maelstrom (the Guardian is in guardian.js). All share
 // one health bar per group and change behaviour at the 66% and 33% phase marks (G.bossPhase 0/1/2).
 import { defineEnemy, steer } from './registry.js';
-import { spawnEnemy } from './update.js';
+import { spawnEnemy, leadAngle } from './update.js';
 import { guardianHp } from './guardian.js';
 import { G } from '../state.js';
 import { enemyShoot, hurtPlayer } from '../combat.js';
@@ -13,7 +13,7 @@ import { gfx, orb, circle } from '../../render/gfx.js';
 
 function spdK(sc) { return 1 + 0.5 * (sc.spd - 1); }
 function fan(e, n, spread, speed, dmg, r) {
-  const a0 = Math.atan2(G.player.y - e.y, G.player.x - e.x);
+  const a0 = leadAngle(e, speed);
   for (let i = 0; i < n; i++) enemyShoot(e, a0 + (i - (n - 1) / 2) * spread, speed, dmg, r);
 }
 
@@ -22,7 +22,7 @@ function hydraSpit(e, c, n) {
   const dt = c.dt;
   if (e.st === 'move') {
     e.stT -= dt;
-    if (e.stT <= 0 && !G.dead && c.d < 800) { e.st = 'spitT'; e.stT = 0.45; sound('charge'); }
+    if (e.stT <= 0 && !G.dead && c.d < 800) { e.st = 'spitT'; e.stT = 0.45; sound('charge', 0, e.x); }
     return false;
   }
   steer(e, 0, 0, 0, dt, 5);
@@ -70,6 +70,7 @@ defineEnemy({
       steer(e, Math.cos(a), Math.sin(a), e.spd, c.dt, 2);
     }
   },
+  warn(e) { return e.st === 'spitT'; },
   draw(e, fill, toP) { drawHydra(e, fill, toP, 3); }
 });
 
@@ -83,6 +84,7 @@ defineEnemy({
     const a = Math.atan2(c.dy, c.dx) + e.side * (c.d < 280 ? 1.5 : 0.8);
     steer(e, Math.cos(a), Math.sin(a), e.spd, c.dt, 2.5);
   },
+  warn(e) { return e.st === 'spitT'; },
   draw(e, fill, toP) { drawHydra(e, fill, toP, 1); }
 });
 
@@ -111,7 +113,7 @@ defineEnemy({
         for (let k = 0; k < n; k++) {
           const a = e.aux + k * TAU / n, ux = Math.cos(a), uy = Math.sin(a), t = vx * ux + vy * uy;
           if (t > e.r && Math.abs(vx * uy - vy * ux) < BEAM_W / 2 + p.r * 0.5) {
-            if (hurtPlayer(10 * c.sc.dmg)) e.aux2 = 0.35;
+            if (hurtPlayer(10 * c.sc.dmg, e.x, e.y)) e.aux2 = 0.35;
             break;
           }
         }
@@ -128,6 +130,7 @@ defineEnemy({
       if (e.stT <= 0) { e.st = 'warm'; e.stT = 1.1; e.spin = -e.spin; }
     }
   },
+  warn(e) { return e.st === 'warm'; },
   telegraph(e) {
     if (e.st === 'cool') return;
     const ctx = gfx.ctx, n = beamCount(), fire = e.st === 'fire';

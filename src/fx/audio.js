@@ -3,6 +3,21 @@
 import { on } from '../core/events.js';
 import { store, load } from '../core/storage.js';
 import { clamp, crand } from '../core/math.js';
+import { view, cam } from '../core/view.js';
+
+// Stereo position for a sound at world x: -0.75 (left edge of the screen) .. 0.75 (right edge).
+export function panFor(x) {
+  if (x === undefined || x === null) return 0;
+  return clamp((x - cam.x) * view.VS / (view.W / 2), -1, 1) * 0.75;
+}
+let OUT = null;          // where the sound being built connects (a stereo panner, or the master bus)
+let lastPop = 0, combo = 0;
+// Pops in quick succession climb in pitch, up to +50% after a dozen.
+export function comboStep(now) {
+  combo = now - lastPop < 600 ? Math.min(14, combo + 1) : 0;
+  lastPop = now;
+  return 1 + 0.035 * combo;
+}
 
 const Snd = { ac: null, master: null, noiseBuf: null, muted: load('ff_mute') === '1', last: {} };
 export function isMuted() { return Snd.muted; }
@@ -48,7 +63,7 @@ function tone(type, f0, f1, dur, vol, delay) {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + 0.008);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g); g.connect(Snd.master);
+  o.connect(g); g.connect(OUT || Snd.master);
   o.start(t); o.stop(t + dur + 0.03);
 }
 function noise(dur, vol, freq, delay) {
@@ -59,23 +74,26 @@ function noise(dur, vol, freq, delay) {
   f.frequency.exponentialRampToValueAtTime(Math.max(40, freq * 0.25), t + dur);
   g.gain.setValueAtTime(Math.max(0.0002, vol), t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(f); f.connect(g); g.connect(Snd.master);
+  s.connect(f); f.connect(g); g.connect(OUT || Snd.master);
   s.start(t); s.stop(t + dur + 0.03);
 }
 
-const GAP = { shoot: 55, hit: 45, pop: 40, pick: 45, boom: 90, hurt: 120, eshoot: 90, zap: 70, freeze: 90, mine: 160 };
-export function sfx(name, size) {
+const GAP = { heart: 300,  shoot: 55, hit: 45, pop: 40, pick: 45, boom: 90, hurt: 120, eshoot: 90, zap: 70, freeze: 90, mine: 160 };
+export function sfx(name, size, x) {
   if (!Snd.ac || Snd.muted || Snd.ac.state !== 'running') return;
   const now = performance.now();
   if (now - (Snd.last[name] || 0) < (GAP[name] || 30)) return;
   Snd.last[name] = now;
   try {
+    const pan = panFor(x);
+    OUT = null;
+    if (pan !== 0 && Snd.ac.createStereoPanner) { OUT = Snd.ac.createStereoPanner(); OUT.pan.value = pan; OUT.connect(Snd.master); }
     switch (name) {
       case 'shoot': tone('triangle', crand(560, 640), 260, 0.07, 0.10); break;
       case 'eshoot': tone('square', 300, 150, 0.10, 0.05); break;
       case 'hit': tone('sine', crand(300, 380), 180, 0.05, 0.10); break;
       case 'pop': { // small bubbles pop high, big ones low
-        const pf = clamp(980 - (size || 14) * 16, 300, 860) * crand(0.92, 1.08);
+        const pf = clamp(980 - (size || 14) * 16, 300, 860) * crand(0.92, 1.08) * comboStep(now);
         tone('sine', pf, pf * 1.9, 0.07, 0.16); noise(0.05, 0.10, clamp(pf * 4, 1400, 3600)); break;
       }
       case 'pick': tone('sine', crand(900, 1200), 1700, 0.06, 0.06); break;
@@ -95,9 +113,13 @@ export function sfx(name, size) {
       case 'warn': tone('sawtooth', 110, 104, 0.4, 0.14); tone('sawtooth', 110, 104, 0.4, 0.14, 0.5); break;
       case 'charge': tone('sawtooth', 240, 620, 0.3, 0.06); break;
       case 'over': tone('sawtooth', 330, 55, 0.9, 0.22); noise(0.6, 0.3, 800); break;
+      case 'heart': tone('sine', 78, 48, 0.14, 0.32); tone('sine', 70, 44, 0.16, 0.24, 0.17); break;
+      case 'ready': tone('triangle', 784, 784, 0.08, 0.12); tone('triangle', 1175, 1175, 0.16, 0.12, 0.07); break;
+      case 'overdrive': noise(0.4, 0.3, 2400); tone('sawtooth', 160, 640, 0.35, 0.12); tone('triangle', 523, 1046, 0.4, 0.14, 0.05); break;
       default: break;
     }
   } catch (e) { /* never let audio break the game */ }
+  OUT = null;
 }
 
 export function attachAudio() { on('sfx', sfx); }

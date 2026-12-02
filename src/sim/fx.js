@@ -30,9 +30,14 @@ export function addText(x, y, txt, color, size) {
   t.x = x + crand(-6, 6); t.y = y; t.txt = txt; t.color = color || '#fff'; t.size = size || 13; t.life = 0.7; t.max = 0.7;
   G.texts.push(t);
 }
-export function shake(a) { G.shake = Math.min(18, Math.max(G.shake, a)); }
+// Add screen trauma (a: the old 0..18 shake scale); kick: an optional directional shove in screen px.
+export function shake(a, kx, ky) {
+  G.trauma = Math.min(1, G.trauma + a / 22);
+  if (kx !== undefined) { G.kickX += kx; G.kickY += ky; }
+}
 export function setBanner(text, sub) { G.banner = { text: text, sub: sub || '', t: 0, dur: 2.4 }; }
-export function sound(name, size) { emit('sfx', name, size); }
+// x: world x of the source, for stereo panning (optional)
+export function sound(name, size, x) { emit('sfx', name, size, x); }
 
 // Frame-rate independent emission: how many particles to emit this step at `rate` per second.
 export function emitCount(obj, key, rate, dt) {

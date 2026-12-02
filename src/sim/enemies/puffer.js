@@ -1,6 +1,7 @@
 // Puffer: drifts in, and when close stops and visibly inflates (with a dashed ring showing the burst), then
 // bursts into a ring of bubbles and deflates to rest. Pop it while it inflates and the burst never happens.
 import { defineEnemy, steer } from './registry.js';
+import { takeToken, releaseToken } from './update.js';
 import { G } from '../state.js';
 import { enemyShoot } from '../combat.js';
 import { ring, sound } from '../fx.js';
@@ -19,7 +20,10 @@ defineEnemy({
     if (e.st === 'move') {
       steer(e, c.nx, c.ny, e.spd, dt, 2.6);
       e.stT -= dt;
-      if (e.stT <= 0 && c.d < 190 && !G.dead) { e.st = 'inflate'; e.stT = INFLATE_T; sound('charge'); }
+      if (e.stT <= 0 && c.d < 190 && !G.dead) {
+        if (takeToken(e)) { e.st = 'inflate'; e.stT = INFLATE_T; sound('charge', 0, e.x); }
+        else e.stT = 0.3;
+      }
     } else if (e.st === 'inflate') {
       steer(e, 0, 0, 0, dt, 6);
       e.stT -= dt;
@@ -28,7 +32,7 @@ defineEnemy({
         for (let i = 0; i < n; i++) enemyShoot(e, off + i * TAU / n, 200 * (1 + 0.5 * (c.sc.spd - 1)), 7 * c.sc.dmg, 6);
         ring(e.x, e.y, e.r * 2.6, e.line, 0.3);
         sound('pop', 30);
-        e.st = 'rest'; e.stT = 1.3;
+        e.st = 'rest'; e.stT = 1.3; releaseToken(e);
       }
     } else {
       steer(e, 0, 0, 0, dt, 3);
@@ -36,6 +40,7 @@ defineEnemy({
       if (e.stT <= 0) { e.st = 'move'; e.stT = rand(0.6, 1.2); }
     }
   },
+  warn(e) { return e.st === 'inflate'; },
   telegraph(e) {
     if (e.st !== 'inflate') return;
     const ctx = gfx.ctx, k = 1 - e.stT / INFLATE_T;

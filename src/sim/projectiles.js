@@ -98,7 +98,7 @@ export function updateEBullets(dt) {
       let handled = false;
       for (let j = 0; j < hs.length && !handled; j++) handled = hs[j].onEnemyShot(b);
       if (handled) continue;
-      hurtPlayer(b.dmg);
+      hurtPlayer(b.dmg, b.x - b.vx, b.y - b.vy);
       burst(b.x, b.y, '#ff9a8a', 5, 120, 2.4);
     }
   }

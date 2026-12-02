@@ -7,6 +7,7 @@ import { ENEMY } from './enemies/registry.js';
 import { spawnEnemy } from './enemies/update.js';
 import { affixDeath } from './affixes.js';
 import { bossKilled } from './bosses.js';
+import { guardK, odActive, chargeOD } from './overdrive.js';
 import { rnd, rand } from '../core/rng.js';
 import { TAU, clamp } from '../core/math.js';
 import { emit } from '../core/events.js';
@@ -58,8 +59,13 @@ export function damageEnemy(e, dmg, kx, ky, crit) {
   e.flash = 0.09;
   const km = e.frozT > 0 ? 0.3 : 1;
   e.vx += kx / e.mass * km; e.vy += ky / e.mass * km;
+  // squash along the knockback (cosmetic): bigger shoves and lighter bubbles squash more
+  const kl = Math.hypot(kx, ky);
+  e.sqK = Math.max(e.sqK, Math.min(0.32, 0.1 + kl / e.mass / 900));
+  if (kl > 1) e.sqA = Math.atan2(ky, kx);
+  e.sqT0 = G.time;
   emit('enemyHit', e, dmg, crit, left < dmg);
-  if (e.hp <= 0) killEnemy(e); else sound('hit');
+  if (e.hp <= 0) killEnemy(e); else sound('hit', 0, e.x);
 }
 export function dotEnemy(e, amt) {
   if (e.dead) return;
@@ -101,6 +107,7 @@ export function killEnemy(e) {
   }
   if (e.type !== 'mite' && rnd() < (e.elite ? 0.4 : 0.05 + 0.04 * s.lucky)) dropPickup('heal', e.x, e.y, 14, rand(-40, 40), rand(-40, 40));
   if (s.lucky && (e.guardian || rnd() < s.lucky * 0.01 * (e.elite ? 5 : 1))) dropPickup('prism', e.x, e.y, 0, rand(-60, 60), rand(-60, 60));
+  chargeOD(e);
   const ks = active.onKill;
   for (let i = 0; i < ks.length; i++) ks[i].onKill(e);
   const T = ENEMY[e.type];
@@ -121,7 +128,7 @@ export function dropPickup(kind, x, y, val, vx, vy) {
 export function explode(x, y, r, dmg, color, skipId) {
   ring(x, y, r, color || '#ffb347', 0.28);
   burst(x, y, color || '#ffd28a', 6, 170, 2.6);
-  sound('boom');
+  sound('boom', 0, x);
   const c = grid.query(x, y, r, pushBuf(), GRID_PAD);
   for (let i = 0; i < c.length; i++) {
     const e = c[i];
@@ -165,17 +172,19 @@ export function chainArc(from, dmg, n) {
 }
 
 /* ---------- damage to the player ---------- */
-export function hurtPlayer(dmg) {
+// (sx, sy): where the hit came from, for the damage-direction arc and the squash (optional)
+export function hurtPlayer(dmg, sx, sy) {
   const p = G.player, s = p.s;
   if (G.dead || p.invuln > 0 || p.mercy > 0) return false;
-  dmg *= s.dmgTaken;
+  dmg *= s.dmgTaken * guardK(p);
   p.shieldDelay = 3.2;
   p.mercy = MERCY; // brief grace so a pack touching at once lands one hit, not fifteen
   const taken = dmg;
   let absorbed = 0;
   if (p.shield > 0) { absorbed = Math.min(p.shield, dmg); p.shield -= absorbed; dmg -= absorbed; }
   if (dmg > 0) { p.hp -= dmg; p.hurtFlash = 0.3; }
-  emit('playerHurt', taken, dmg, absorbed);
+  p.sqK = 0.28; p.sqT0 = G.time; if (sx !== undefined) p.sqA = Math.atan2(p.y - sy, p.x - sx);
+  emit('playerHurt', taken, dmg, absorbed, sx, sy);
   const hs = active.onHurt;
   for (let i = 0; i < hs.length; i++) hs[i].onHurt(p, dmg, absorbed);
   if (p.hp <= 0) {
@@ -189,7 +198,7 @@ export function hurtPlayer(dmg) {
 export function gainXp(v, raw) {
   const p = G.player;
   let leveled = false;
-  p.xp += raw ? v : v * p.s.xpMult;
+  p.xp += raw ? v : v * p.s.xpMult * (odActive(p, 'salv') ? 2 : 1);
   while (p.xp >= p.xpNext) {
     p.xp -= p.xpNext; p.level++; p.points++;
     p.xpNext = 8 + p.level * 5;

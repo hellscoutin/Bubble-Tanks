@@ -51,7 +51,9 @@ function spendPoints(p, br) {
     for (const P of PATHS) for (const n of P.nodes.concat(P.caps)) if (nodeState(p, n.id) === 'ok') ok.push({ n, P });
     if (!ok.length) break;
     // favour evolutions, then the most-invested path, then anything
-    ok.sort((a, b) => (b.n.req === 6) - (a.n.req === 6) || pathPoints(p, b.P) - pathPoints(p, a.P) || br() - 0.5);
+    // like most players, lean a little toward damage (Ordnance) so late waves stay killable
+    const w = P => pathPoints(p, P) + (P.id === 'ord' ? 2 : 0);
+    ok.sort((a, b) => (b.n.req === 6) - (a.n.req === 6) || w(b.P) - w(a.P) || br() - 0.5);
     const pick = br() < 0.8 ? ok[0] : ok[Math.floor(br() * ok.length)];
     buyNode(p, pick.n.id);
   }
@@ -97,6 +99,7 @@ function drive(br) {
   if (l > 0.05) { move.vx = fx / Math.max(1, l); move.vy = fy / Math.max(1, l); move.mag = Math.min(1, l); input.move = move; }
   else input.move = null;
   if (close && p.charges > 0 && br() < 0.2) input.dashQueued = true;
+  if (p.od >= 100 && G.enemies.length >= 3) input.odQueued = true;   // fire Overdrive when it's worth it
 
   // aim like a player: lead the nearest enemy by the shot's travel time (the game's auto-aim does not lead,
   // so a strafing shooter at range can dodge it indefinitely)

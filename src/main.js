@@ -11,7 +11,8 @@ import { initInput, initOptions, toggleAuto, setTouchUI } from './ui/input.js';
 import { initCanvas, onResize } from './render/canvas.js';
 import { render } from './render/index.js';
 import { attachAudio } from './fx/audio.js';
-import { attachJuice } from './fx/juice.js';
+import { attachJuice, tickJuice } from './fx/juice.js';
+import { triggerOD, odPath, OVERDRIVES } from './sim/overdrive.js';
 import { G, grid } from './sim/state.js';
 import { newGame, step } from './sim/game.js';
 import { applyRecalc, buildInfo } from './sim/progression.js';
@@ -44,6 +45,7 @@ export function tick(dt) {
     }
     render(G, Math.min(1, acc / STEP), ui.state === 'play');
     ui.renderDirty = false;
+    tickJuice(dt);
   } else if (ui.renderDirty) { // menus: the scene behind the overlay is static, so draw it once
     render(G, Math.min(1, acc / STEP), false);
     ui.renderDirty = false;
@@ -79,6 +81,7 @@ if (location.hash.indexOf('debug') >= 0) {
     input, opt, view, grid, PATHS, MUTS, CHASSIS, NODE, ENEMY, STEP, effectIds,
     step, tick, render: () => render(G, 1, ui.state === 'play'), newGame,
     gainXp, startWave, hurtPlayer, spawnEnemy, spawnShot, dropPickup, applyRecalc, buildInfo,
+    triggerOD, odPath, OVERDRIVES,
     startGame, pauseGame, resumeGame, toMenu, openUpgrades, pickMutation, buyNode: buyNodeUI, setChassis, el
   };
 }

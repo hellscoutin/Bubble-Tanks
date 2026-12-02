@@ -92,6 +92,7 @@ defineEnemy({
     }
   },
   lunging(e) { return e.st === 'charge'; },
+  warn(e) { return e.st === 'chargeT'; },
   telegraph(e) { if (e.st === 'chargeT') drawLane(e, 420); },
   draw(e, fill) {
     const ctx = gfx.ctx, x = e.x, y = e.y, r = e.r;

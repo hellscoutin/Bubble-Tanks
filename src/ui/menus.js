@@ -42,7 +42,12 @@ export function refreshOptions() {
   el.optTouch.textContent = 'Touch controls: ' + (opt.touchUI ? 'ON' : 'OFF'); el.optTouch.classList.toggle('on', opt.touchUI);
   el.optAuto.textContent = 'Auto-fire: ' + (opt.auto ? 'ON' : 'OFF'); el.optAuto.classList.toggle('on', opt.auto);
   el.optAutoUp.textContent = 'Level-up picks: ' + LEVELUP_LABEL[opt.levelUp]; el.optAutoUp.classList.toggle('on', opt.levelUp !== 'off');
-  el.optVibrate.textContent = 'Vibration: ' + (opt.vibrate ? 'ON' : 'OFF'); el.optVibrate.classList.toggle('on', opt.vibrate);
+  el.optVibrate.textContent = 'Vibration (Android): ' + (opt.vibrate ? 'ON' : 'OFF'); el.optVibrate.classList.toggle('on', opt.vibrate);
+  el.optShake.textContent = 'Screen shake: ' + (opt.shakeK >= 1 ? 'FULL' : opt.shakeK > 0 ? 'LOW' : 'OFF'); el.optShake.classList.toggle('on', opt.shakeK > 0);
+  const fsOk = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  el.optFull.style.display = fsOk ? '' : 'none';
+  const fsOn = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  el.optFull.textContent = 'Fullscreen + landscape: ' + (fsOn ? 'ON' : 'OFF'); el.optFull.classList.toggle('on', fsOn);
   el.sndWave.style.display = muted ? 'none' : '';
   el.btnMute.style.opacity = muted ? '0.55' : '1';
   el.btnAuto.classList.toggle('on', opt.auto);
@@ -54,6 +59,20 @@ export function refreshOptions() {
 const LEVELUP_LABEL = { quick: 'QUICK CARDS', full: 'FULL TREE', off: 'OFF' };
 const LEVELUP_NEXT = { quick: 'full', full: 'off', off: 'quick' };
 export function toggleMute() { setMuted(!isMuted()); refreshOptions(); }
+
+// Fullscreen, then lock to landscape where the browser allows it (Android Chrome); iOS Safari has no page
+// fullscreen, so the option is hidden there.
+export function toggleFullscreen() {
+  const d = document, root = d.documentElement;
+  try {
+    if (d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+    const req = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!req) return;
+    const pr = req.call(root, { navigationUI: 'hide' });
+    const lock = () => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) { /* unsupported */ } };
+    if (pr && pr.then) pr.then(lock).catch(() => {}); else lock();
+  } catch (e) { /* fullscreen refused */ }
+}
 
 /* ---------- run flow ---------- */
 function resumeClock() { ui.resetClock = true; }
@@ -341,6 +360,9 @@ export function initMenus(toggleAuto, setTouchUI) {
   bind('optAuto', toggleAuto);
   bind('optAutoUp', () => { opt.levelUp = LEVELUP_NEXT[opt.levelUp]; store('ff_levelup', opt.levelUp); refreshOptions(); });
   bind('btnMutReroll', rerollMutation);
+  bind('optShake', () => { opt.shakeK = opt.shakeK >= 1 ? 0.4 : opt.shakeK > 0 ? 0 : 1; store('ff_shake', String(opt.shakeK)); refreshOptions(); });
+  bind('optFull', toggleFullscreen);
+  document.addEventListener('fullscreenchange', refreshOptions);
   bind('btnQuickTree', () => { hideQuick(); openUpgrades(); });
   bind('btnQuickClose', hideQuick);
   el.quickCards.addEventListener('click', (e) => {

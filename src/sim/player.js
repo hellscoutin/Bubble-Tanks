@@ -10,6 +10,7 @@ import { angDiff, crand } from '../core/math.js';
 import { input, opt, MOVE_DZ } from '../core/input.js';
 import { screenToWorldX, screenToWorldY } from '../core/view.js';
 import { ARENA_R } from '../data/constants.js';
+import { odActive, triggerOD } from './overdrive.js';
 
 export function tryDash(ix, iy) {
   const p = G.player, s = p.s;
@@ -38,7 +39,7 @@ export function firePlayer(echo, age) {
     const off = i - (n - 1) / 2;
     const a = p.aim + off * s.spread + (s.jitter ? rand(-s.jitter, s.jitter) : 0);
     const b = spawnShot('main', p.x + ca * (p.r + 12) - sa * off * 8, p.y + sa * (p.r + 12) + ca * off * 8, a,
-      s.bspeed, s.bsize * (surge ? 1.8 : 1), s.dmg * (surge ? 3 : 1), s.pierce + (surge ? 2 : 0), s.blife, col,
+      s.bspeed, s.bsize * (surge ? 1.8 : 1), s.dmg * (surge ? 3 : 1), s.pierce + (surge ? 2 : 0) + (odActive(p, 'ord') ? 2 : 0), s.blife, col,
       { knock: s.knock * (surge ? 1.8 : 1), cluster: s.cluster, surge, bounce: s.bounce, rail: s.rail });
     if (b) { b.vx += p.vx * 0.25; b.vy += p.vy * 0.25; }
   }
@@ -89,9 +90,11 @@ export function updatePlayer(dt) {
   MOD.dmg = 1; MOD.rate = 1; MOD.speed = 1;
   const ms = active.onModify;
   for (let i = 0; i < ms.length; i++) ms[i].onModify(p, MOD);
+  if (odActive(p, 'ord')) MOD.rate *= 2;      // Overdrive: Barrage
   p.dynD = MOD.dmg; p.dynR = MOD.rate; p.dynS = MOD.speed;
 
   if (input.dashQueued) { input.dashQueued = false; tryDash(ix, iy); }
+  if (input.odQueued) { input.odQueued = false; triggerOD(); }
 
   // movement
   p.px = p.x; p.py = p.y; p.dashMove = p.dashT > 0;
@@ -128,6 +131,7 @@ export function updatePlayer(dt) {
   p.invuln = Math.max(0, p.invuln - dt);
   p.mercy = Math.max(0, p.mercy - dt);
   p.hurtFlash = Math.max(0, p.hurtFlash - dt);
+  p.sqK *= Math.max(0, 1 - 8 * dt);
   p.recoil = Math.max(0, p.recoil - dt * 9);
   p.hp = Math.min(s.maxHp, p.hp + s.regen * dt);
   p.shieldDelay -= dt;

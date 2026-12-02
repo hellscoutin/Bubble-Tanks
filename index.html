@@ -223,6 +223,23 @@ body.touch .keys { grid-template-columns: 1fr; }
 .mchip.fusion { border-color: #ffe27a; background: rgba(255,226,122,.12); }
 #btnMutReroll[disabled] { opacity: .4; cursor: default; }
 body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
+
+/* Overdrive meter, button and status pills */
+#odFill { background: linear-gradient(90deg, #ffb347, #ffe27a); }
+#odBar.ready { border-color: #ffe27a; box-shadow: 0 0 10px rgba(255,226,122,.55); }
+#odBar.active #odFill { background: linear-gradient(90deg, #fff7c2, #ffe27a); animation: odPulse .5s ease-in-out infinite alternate; }
+#odBar { height: 12px; }
+#odBar > span { font-size: 8.5px; color: #fff6d6; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 1px #000; }
+@keyframes odPulse { from { opacity: .7; } to { opacity: 1; } }
+.hbtn.od { color: #ffe27a; opacity: .45; }
+.hbtn.od.ready { opacity: 1; border-color: #ffe27a; animation: pulse 1s ease-in-out infinite; }
+.hbtn.od.active { opacity: 1; border-color: #fff7c2; }
+.hbtn .hk { position: absolute; bottom: -3px; right: -3px; font: 900 9px/14px system-ui, sans-serif; min-width: 14px; height: 14px; border-radius: 7px; background: #0b2233; border: 1px solid var(--line); }
+body.touch .hbtn.od { display: none; }
+.tbtn.od { color: #ffe27a; border-color: rgba(255,226,122,.45); opacity: .5; }
+.tbtn.od.ready { opacity: 1; border-color: #ffe27a; box-shadow: 0 0 14px rgba(255,226,122,.6); }
+#status { display: flex; gap: 4px; flex-wrap: wrap; }
+#status .pill { font-size: 9.5px; font-weight: 800; letter-spacing: .05em; padding: 1px 6px; border-radius: 7px; background: rgba(4,16,26,.72); border: 1px solid currentColor; line-height: 1.4; }
 </style>
 </head>
 <body>
@@ -235,10 +252,13 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     <div class="bar thin"><i id="waveFill"></i></div>
     <div class="bar"><i id="hpFill"></i><i id="shFill"></i><span id="hpTxt">100 / 100</span></div>
     <div class="bar mid"><i id="xpFill"></i></div>
+    <div class="bar mid od" id="odBar"><i id="odFill"></i><span id="odTxt">OVERDRIVE</span></div>
     <div id="build"><span id="buildName">SCOUT MK I</span><span class="lbl" id="lvlLbl">LV 1</span></div>
     <div id="build2"></div>
+    <div id="status"></div>
   </div>
   <div id="hudR">
+    <button class="hbtn od" id="btnOD" aria-label="Overdrive"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg><span class="hk">Q</span></button>
     <button class="hbtn" id="btnUp" aria-label="Upgrades"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/></svg><span id="upBadge">0</span></button>
     <button class="hbtn" id="btnMute" aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10H4z"/><path id="sndWave" d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg></button>
     <button class="hbtn" id="btnPause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
@@ -252,6 +272,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
 </div>
 
 <div id="touchBtns" class="hidden">
+  <button class="tbtn small od" id="btnODT">OD</button>
   <button class="tbtn small" id="btnAuto">AUTO</button>
   <button class="tbtn" id="btnDash">DASH</button>
 </div>
@@ -264,8 +285,8 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     <div id="chassisGrid"></div>
     <button class="btn" id="btnPlay" style="margin-top:12px">DIVE IN</button>
     <div class="keys">
-      <div id="keysDesk"><b>DESKTOP</b><kbd>WASD</kbd> move · mouse aim · click fire · <kbd>Space</kbd> dash<br><kbd>E</kbd> upgrade tree · <kbd>1</kbd>–<kbd>3</kbd> quick picks · <kbd>F</kbd> auto-fire · <kbd>P</kbd> pause · <kbd>M</kbd> mute</div>
-      <div><b>TOUCH</b>Left thumb: move stick · Right thumb: aim &amp; fire<br>AUTO aims and fires for you · DASH, or a quick tap on the right side, to dodge</div>
+      <div id="keysDesk"><b>DESKTOP</b><kbd>WASD</kbd> move · mouse aim · click fire · <kbd>Space</kbd> dash · <kbd>Q</kbd> overdrive<br><kbd>E</kbd> upgrade tree · <kbd>1</kbd>–<kbd>3</kbd> quick picks · <kbd>F</kbd> auto-fire · <kbd>P</kbd> pause · <kbd>M</kbd> mute</div>
+      <div><b>TOUCH</b>Left thumb: move stick · Right thumb: aim &amp; fire<br>AUTO aims and fires for you · DASH, or a quick tap on the right side, to dodge · OD fires Overdrive</div>
     </div>
     <div class="sub" id="bestLine" style="margin:4px 0 0"></div>
   </div>
@@ -280,6 +301,8 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       <button class="opt" id="optAuto">Auto-fire</button>
       <button class="opt" id="optAutoUp">Level-up picks</button>
       <button class="opt" id="optVibrate">Vibration</button>
+      <button class="opt" id="optShake">Screen shake</button>
+      <button class="opt" id="optFull">Fullscreen</button>
     </div>
     <button class="btn" id="btnResume">RESUME</button>
     <button class="btn alt" id="btnUpFromPause">UPGRADES</button>
@@ -374,7 +397,15 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       "quick",
       "quickCards",
       "quickPts",
-      "btnMutReroll"
+      "btnMutReroll",
+      "odBar",
+      "odFill",
+      "odTxt",
+      "status",
+      "btnOD",
+      "btnODT",
+      "optShake",
+      "optFull"
     ];
     for (const id of ids) el[id] = $(id);
   }
@@ -1490,7 +1521,14 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       py: 0,
       dashMove: false,
       ghostAcc: 0,
-      stormAcc: 0
+      stormAcc: 0,
+      od: 0,
+      odT: 0,
+      odKind: "",
+      odStep: 0,
+      sqK: 0,
+      sqA: 0,
+      sqT0: 0
     };
     recalc(p);
     p.hp = p.s.maxHp;
@@ -1654,76 +1692,6 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     return qx * qx + qy * qy;
   }
 
-  // src/ui/hud.js
-  var cache = {};
-  var hudBottomDirty = true;
-  function resetHud() {
-    cache = {};
-    hudBottomDirty = true;
-  }
-  function markHudLayout() {
-    hudBottomDirty = true;
-  }
-  function setTxt(key, node, v) {
-    if (cache[key] !== v) {
-      cache[key] = v;
-      node.textContent = v;
-    }
-  }
-  function setW(key, node, pct) {
-    const v = Math.round(pct * 10) / 10 + "%";
-    if (cache[key] !== v) {
-      cache[key] = v;
-      node.style.width = v;
-    }
-  }
-  function updateHud() {
-    const p = G.player, s = p.s;
-    let remaining = G.enemies.length;
-    for (let i = 0; i < G.queue.length; i++) remaining += G.queue[i].n;
-    const prog = G.waveState === "inter" ? G.wave > 0 ? 1 : 0 : clamp(1 - remaining / G.waveTotal, 0, 1);
-    setTxt("wave", el.waveLbl, "SECTOR " + G.sector + " · WAVE " + Math.max(1, G.wave) + " · " + G.score);
-    setW("wavef", el.waveFill, prog * 100);
-    setW("hp", el.hpFill, clamp(p.hp / s.maxHp, 0, 1) * 100);
-    setW("sh", el.shFill, s.maxShield > 0 ? clamp(p.shield / s.maxShield, 0, 1) * 100 : 0);
-    setTxt("hpt", el.hpTxt, Math.ceil(p.hp) + " / " + s.maxHp + (p.shield >= 1 ? "  +" + Math.floor(p.shield) : ""));
-    setW("xp", el.xpFill, clamp(p.xp / p.xpNext, 0, 1) * 100);
-    setTxt("lvl", el.lvlLbl, "LV " + p.level);
-    if (cache.bname !== G.build.title) {
-      cache.bname = G.build.title;
-      el.buildName.textContent = G.build.title;
-      el.buildName.style.color = G.build.color;
-    }
-    let key = mutCount(p) + ":";
-    for (let i = 0; i < PATHS.length; i++) key += pathPoints(p, PATHS[i]) + ",";
-    if (cache.chips !== key) {
-      cache.chips = key;
-      let html = "";
-      for (let i = 0; i < PATHS.length; i++) {
-        const v = pathPoints(p, PATHS[i]);
-        if (v > 0) html += '<span class="chip" style="color:' + PATHS[i].color + '">' + PATHS[i].short + v + "</span>";
-      }
-      const mc = mutCount(p);
-      if (mc) html += '<span class="chip" style="color:#ffe27a">&#10022;' + mc + "</span>";
-      el.build2.innerHTML = html;
-      hudBottomDirty = true;
-    }
-    if (hudBottomDirty && !el.hud.classList.contains("hidden")) {
-      hudBottomDirty = false;
-      view.hudBottom = el.hud.getBoundingClientRect().bottom;
-    }
-    if (cache.pts !== p.points) {
-      cache.pts = p.points;
-      el.upBadge.textContent = String(p.points);
-      el.btnUp.classList.toggle("ready", p.points > 0);
-    }
-    const cool = p.charges < 1;
-    if (cache.cool !== cool) {
-      cache.cool = cool;
-      el.btnDash.classList.toggle("cool", cool);
-    }
-  }
-
   // src/sim/enemies/registry.js
   var ENEMY = {};
   var UNLOCK = [];
@@ -1740,91 +1708,6 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     e.vx += (tx * speed - e.vx) * t;
     e.vy += (ty * speed - e.vy) * t;
   }
-
-  // src/render/gfx.js
-  var gfx = { ctx: null };
-  function circle(x, y, r) {
-    const c = gfx.ctx;
-    c.beginPath();
-    c.arc(x, y, r, 0, TAU);
-  }
-  function orb(x, y, r, fill, line, alpha) {
-    const ctx = gfx.ctx;
-    ctx.globalAlpha = 0.2;
-    ctx.fillStyle = "#000";
-    circle(x + r * 0.1, y + r * 0.2 + 2, r * 1.03);
-    ctx.fill();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = fill;
-    circle(x, y, r);
-    ctx.fill();
-    ctx.globalAlpha = alpha * 0.28;
-    ctx.fillStyle = "#fff";
-    circle(x - r * 0.12, y - r * 0.14, r * 0.68);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = line;
-    ctx.lineWidth = Math.max(1.5, r * 0.085);
-    circle(x, y, r);
-    ctx.stroke();
-    ctx.globalAlpha = 0.62;
-    ctx.fillStyle = "#fff";
-    ctx.beginPath();
-    ctx.ellipse(x - r * 0.36, y - r * 0.42, r * 0.3, r * 0.17, -0.65, 0, TAU);
-    ctx.fill();
-    ctx.globalAlpha = 0.3;
-    circle(x + r * 0.42, y + r * 0.46, r * 0.09);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
-
-  // src/sim/enemies/swarm.js
-  function update(e, c) {
-    const a2 = Math.atan2(c.dy, c.dx) + e.side * 0.75 * clamp((c.d - 90) / 260, 0, 1) + Math.sin(e.t * 3.2 + e.bob) * 0.32;
-    steer(e, Math.cos(a2), Math.sin(a2), e.spd, c.dt, 4.5);
-  }
-  function draw(e, fill) {
-    const ctx = gfx.ctx, x = e.x, y = e.y, r = e.r, a2 = Math.atan2(e.vy, e.vx);
-    ctx.fillStyle = fill;
-    ctx.globalAlpha = 0.75;
-    ctx.beginPath();
-    ctx.moveTo(x + Math.cos(a2 + 2.2) * r * 0.95, y + Math.sin(a2 + 2.2) * r * 0.95);
-    ctx.lineTo(x - Math.cos(a2) * r * 2.2, y - Math.sin(a2) * r * 2.2);
-    ctx.lineTo(x + Math.cos(a2 - 2.2) * r * 0.95, y + Math.sin(a2 - 2.2) * r * 0.95);
-    ctx.closePath();
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    orb(x, y, r, fill, e.line, 0.82);
-  }
-  defineEnemy({
-    id: "swarmer",
-    r: 11,
-    hp: 14,
-    spd: 165,
-    touch: 6,
-    xp: 2,
-    mass: 0.6,
-    cost: 1,
-    fill: "#ff6b8a",
-    line: "#ffd0da",
-    unlock: { wave: 1, w: 6 },
-    update,
-    draw
-  });
-  defineEnemy({
-    id: "mite",
-    r: 8,
-    hp: 7,
-    spd: 215,
-    touch: 5,
-    xp: 1,
-    mass: 0.4,
-    cost: 1,
-    fill: "#ffc14d",
-    line: "#fff0c8",
-    update,
-    draw
-  });
 
   // src/sim/scale.js
   function sectorOf(w) {
@@ -1851,10 +1734,10 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     const i = l.indexOf(fn);
     if (i >= 0) l.splice(i, 1);
   }
-  function emit(name, a2, b, c, d) {
+  function emit(name, a2, b, c, d, e) {
     const l = listeners[name];
     if (!l) return;
-    for (let i = 0; i < l.length; i++) l[i](a2, b, c, d);
+    for (let i = 0; i < l.length; i++) l[i](a2, b, c, d, e);
   }
 
   // src/sim/fx.js
@@ -1899,14 +1782,18 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     t.max = 0.7;
     G.texts.push(t);
   }
-  function shake(a2) {
-    G.shake = Math.min(18, Math.max(G.shake, a2));
+  function shake(a2, kx, ky) {
+    G.trauma = Math.min(1, G.trauma + a2 / 22);
+    if (kx !== void 0) {
+      G.kickX += kx;
+      G.kickY += ky;
+    }
   }
   function setBanner(text, sub) {
     G.banner = { text, sub: sub || "", t: 0, dur: 2.4 };
   }
-  function sound(name, size) {
-    emit("sfx", name, size);
+  function sound(name, size, x) {
+    emit("sfx", name, size, x);
   }
   function emitCount(obj, key, rate, dt) {
     const a2 = (obj[key] || 0) + rate * dt, n = Math.floor(a2);
@@ -1960,7 +1847,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
         burst(h.x, h.y, "#ffb27a", 12, 260, 3.5);
         sound("boom");
         shake(5);
-        if (!G.dead && Math.hypot(p.x - h.x, p.y - h.y) < h.r + p.r * 0.5) hurtPlayer(h.dmg);
+        if (!G.dead && Math.hypot(p.x - h.x, p.y - h.y) < h.r + p.r * 0.5) hurtPlayer(h.dmg, h.x, h.y);
       } else if (h.kind === "wave") {
         h.rad = h.speed * h.t;
         if (h.rad > h.maxR) {
@@ -1969,9 +1856,9 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
         }
         if (h.hit || G.dead) continue;
         const d = Math.hypot(p.x - h.x, p.y - h.y);
-        if (Math.abs(d - h.rad) < h.w + p.r * 0.6 && hurtPlayer(h.dmg)) {
+        if (Math.abs(d - h.rad) < h.w + p.r * 0.6 && hurtPlayer(h.dmg, h.x, h.y)) {
           h.hit = true;
-          const k = 260 * p.s.knockTaken / (d || 1);
+          const k = 260 * knockK(p) / (d || 1);
           p.vx += (p.x - h.x) * k;
           p.vy += (p.y - h.y) * k;
         }
@@ -2089,6 +1976,49 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
   }
 
   // src/sim/enemies/update.js
+  function maxTokens() {
+    return Math.min(5, 2 + Math.floor(G.wave / 6));
+  }
+  function takeToken(e) {
+    if (e.token) return true;
+    if (G.tokens >= maxTokens()) return false;
+    e.token = true;
+    G.tokens++;
+    return true;
+  }
+  function releaseToken(e) {
+    if (e.token) {
+      e.token = false;
+      G.tokens--;
+    }
+  }
+  function leadK() {
+    return Math.max(0, Math.min(0.75, (G.wave - 4) / 16));
+  }
+  function leadAngle(e, speed) {
+    const p = G.player, k = leadK(), t = Math.hypot(p.x - e.x, p.y - e.y) / speed * k;
+    return Math.atan2(p.y + p.vy * t - e.y, p.x + p.vx * t - e.x);
+  }
+  function sidestep(e, dt) {
+    e.dodgeT -= dt;
+    if (e.dodgeT > 0 || e.frozT > 0) return;
+    e.dodgeT = 0.25;
+    const bs = G.bullets;
+    for (let i = 0; i < bs.length; i++) {
+      const b = bs[i];
+      if (b.dead) continue;
+      const rx = e.x - b.x, ry = e.y - b.y, v = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / v, uy = b.vy / v;
+      const along = rx * ux + ry * uy;
+      if (along <= 0 || along > 220 || along / v < 0.12) continue;
+      const across = rx * uy - ry * ux;
+      if (Math.abs(across) > e.r + b.r + 6) continue;
+      const side = across >= 0 ? 1 : -1;
+      e.vx += uy * side * 300;
+      e.vy += -ux * side * 300;
+      e.dodgeT = 2;
+      return;
+    }
+  }
   function spawnEnemy(type, x, y, elite, opts) {
     const d = ENEMY[type], sc = waveScale(Math.max(1, G.wave));
     const e = {
@@ -2144,7 +2074,13 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       wardBy: 0,
       lastHit: -99,
       affixes: null,
-      shardA: void 0
+      shardA: void 0,
+      token: false,
+      dodgeT: 0,
+      slotA: G.slotSeq++ * 2.39996 % TAU,
+      sqK: 0,
+      sqA: 0,
+      sqT0: 0
     };
     if (e.elite) {
       e.r *= 1.35;
@@ -2187,6 +2123,8 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     C.dt = dt;
     C.sc = sc;
     G.shards.length = 0;
+    G.tokens = 0;
+    for (let i = 0; i < n; i++) if (es[i].token && !es[i].dead) G.tokens++;
     for (let i = 0; i < n; i++) {
       const e = es[i];
       if (e.dead) continue;
@@ -2194,7 +2132,9 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       e.flash -= dt;
       e.hitCd -= dt;
       e.orbCd -= dt;
+      e.sqK *= Math.max(0, 1 - 7 * dt);
       const T = ENEMY[e.type];
+      if (e.elite && !e.boss) sidestep(e, dt);
       if (e.affixes !== null) affixTick(e, dt);
       let sm = 1;
       if (e.frozT > 0) {
@@ -2251,7 +2191,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
         for (let k = 0; k < SHARD_N; k++) {
           shardPos(e, k, SP);
           G.shards.push(SP.x, SP.y);
-          if (!G.dead && (SP.x - p.x) ** 2 + (SP.y - p.y) ** 2 < (p.r + SHARD_R) ** 2) hurtPlayer(e.touch * 0.6 * s.contact);
+          if (!G.dead && (SP.x - p.x) ** 2 + (SP.y - p.y) ** 2 < (p.r + SHARD_R) ** 2) hurtPlayer(e.touch * 0.6 * s.contact, SP.x, SP.y);
         }
       }
       if (!G.dead) {
@@ -2273,8 +2213,9 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
           e.x -= nx * ov * (1 - share);
           e.y -= ny * ov * (1 - share);
           if (p.dashT <= 0) {
-            p.x += nx * ov * share * s.knockTaken;
-            p.y += ny * ov * share * s.knockTaken;
+            const kk = knockK(p);
+            p.x += nx * ov * share * kk;
+            p.y += ny * ov * share * kk;
           }
           if (e.hitCd <= 0) {
             e.hitCd = 0.8;
@@ -2286,8 +2227,8 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
               }
             } else if (e.frozT <= 0) {
               const lunging = T.lunging ? T.lunging(e) : false;
-              if (hurtPlayer(e.touch * (lunging ? 2 : 1) * s.contact)) {
-                const kb = Math.min(520, 150 + e.mass * 60) * (lunging ? 1.4 : 1) * s.knockTaken;
+              if (hurtPlayer(e.touch * (lunging ? 2 : 1) * s.contact, e.x, e.y)) {
+                const kb = Math.min(520, 150 + e.mass * 60) * (lunging ? 1.4 : 1) * knockK(p);
                 p.vx += nx * kb;
                 p.vy += ny * kb;
               }
@@ -2375,9 +2316,13 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     const km = e.frozT > 0 ? 0.3 : 1;
     e.vx += kx / e.mass * km;
     e.vy += ky / e.mass * km;
+    const kl = Math.hypot(kx, ky);
+    e.sqK = Math.max(e.sqK, Math.min(0.32, 0.1 + kl / e.mass / 900));
+    if (kl > 1) e.sqA = Math.atan2(ky, kx);
+    e.sqT0 = G.time;
     emit("enemyHit", e, dmg, crit, left < dmg);
     if (e.hp <= 0) killEnemy(e);
-    else sound("hit");
+    else sound("hit", 0, e.x);
   }
   function dotEnemy(e, amt) {
     if (e.dead) return;
@@ -2426,6 +2371,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     }
     if (e.type !== "mite" && rnd() < (e.elite ? 0.4 : 0.05 + 0.04 * s.lucky)) dropPickup("heal", e.x, e.y, 14, rand(-40, 40), rand(-40, 40));
     if (s.lucky && (e.guardian || rnd() < s.lucky * 0.01 * (e.elite ? 5 : 1))) dropPickup("prism", e.x, e.y, 0, rand(-60, 60), rand(-60, 60));
+    chargeOD(e);
     const ks = active.onKill;
     for (let i = 0; i < ks.length; i++) ks[i].onKill(e);
     const T = ENEMY[e.type];
@@ -2446,7 +2392,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
   function explode(x, y, r, dmg, color, skipId) {
     ring(x, y, r, color || "#ffb347", 0.28);
     burst(x, y, color || "#ffd28a", 6, 170, 2.6);
-    sound("boom");
+    sound("boom", 0, x);
     const c = grid.query(x, y, r, pushBuf(), GRID_PAD);
     for (let i = 0; i < c.length; i++) {
       const e = c[i];
@@ -2496,10 +2442,10 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     }
     if (hit.length > 1) sound("zap");
   }
-  function hurtPlayer(dmg) {
+  function hurtPlayer(dmg, sx, sy) {
     const p = G.player, s = p.s;
     if (G.dead || p.invuln > 0 || p.mercy > 0) return false;
-    dmg *= s.dmgTaken;
+    dmg *= s.dmgTaken * guardK(p);
     p.shieldDelay = 3.2;
     p.mercy = MERCY;
     const taken = dmg;
@@ -2513,7 +2459,10 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       p.hp -= dmg;
       p.hurtFlash = 0.3;
     }
-    emit("playerHurt", taken, dmg, absorbed);
+    p.sqK = 0.28;
+    p.sqT0 = G.time;
+    if (sx !== void 0) p.sqA = Math.atan2(p.y - sy, p.x - sx);
+    emit("playerHurt", taken, dmg, absorbed, sx, sy);
     const hs = active.onHurt;
     for (let i = 0; i < hs.length; i++) hs[i].onHurt(p, dmg, absorbed);
     if (p.hp <= 0) {
@@ -2529,7 +2478,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
   function gainXp(v, raw) {
     const p = G.player;
     let leveled = false;
-    p.xp += raw ? v : v * p.s.xpMult;
+    p.xp += raw ? v : v * p.s.xpMult * (odActive(p, "salv") ? 2 : 1);
     while (p.xp >= p.xpNext) {
       p.xp -= p.xpNext;
       p.level++;
@@ -2614,6 +2563,299 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     return n;
   }
 
+  // src/sim/overdrive.js
+  var OD_MAX = 100;
+  var OVERDRIVES = {
+    ord: { name: "BARRAGE", desc: "Double fire rate and +2 pierce for 4 s.", dur: 4 },
+    hull: { name: "BULWARK", desc: "Take 80% less damage and ignore knockback for 5 s.", dur: 5 },
+    thr: { name: "TIME SLOW", desc: "Enemies and their shots move at 35% speed for 4 s.", dur: 4 },
+    util: { name: "NOVA CASCADE", desc: "Five shockwaves over 2.5 s that also pop enemy shots.", dur: 2.5 },
+    volt: { name: "THUNDERCLAP", desc: "Lightning strikes up to 12 enemies nearby and stuns them.", dur: 0.6 },
+    alch: { name: "FROST NOVA", desc: "Freezes and poisons everything close for 2.5 s (bosses are slowed).", dur: 0.6 },
+    hang: { name: "AIRSTRIKE", desc: "Eight mortar shells rain on nearby enemies.", dur: 1.5 },
+    salv: { name: "VACUUM", desc: "Pulls in every pickup, repairs 25% and doubles XP for 6 s.", dur: 6 }
+  };
+  var CHASSIS_LINE = { scout: "ord", gunner: "ord", bulwark: "hull", skimmer: "thr", tinker: "hang", sparker: "volt", alchemist: "alch", gambler: "salv" };
+  function odPath(p) {
+    let best2 = null, bv = 0;
+    for (const P of PATHS) {
+      const v = pathPoints(p, P);
+      if (v > bv) {
+        bv = v;
+        best2 = P.id;
+      }
+    }
+    return best2 || CHASSIS_LINE[p.chassis.id] || "ord";
+  }
+  function odActive(p, kind) {
+    return p.odT > 0 && (!kind || p.odKind === kind);
+  }
+  function chargeOD(e) {
+    const p = G.player;
+    if (G.dead || p.odT > 0) return;
+    const before = p.od;
+    p.od = Math.min(OD_MAX, p.od + (e.boss ? 25 : 1 + e.xp * 0.5));
+    if (before < OD_MAX && p.od >= OD_MAX) emit("odReady");
+  }
+  function triggerOD() {
+    const p = G.player;
+    if (G.dead || p.od < OD_MAX || p.odT > 0) return false;
+    const kind = odPath(p), def = OVERDRIVES[kind], s = p.s;
+    p.od = 0;
+    p.odKind = kind;
+    p.odT = def.dur;
+    p.odStep = 0;
+    setBanner("OVERDRIVE", def.name);
+    ring(p.x, p.y, 160, "#ffe27a", 0.5);
+    ring(p.x, p.y, 90, "#ffffff", 0.4);
+    shake(6);
+    if (kind === "thr") G.warp = 0.35;
+    else if (kind === "volt") {
+      const c = enemiesNear(p.x, p.y, 520).sort((a2, b) => (a2.x - p.x) ** 2 + (a2.y - p.y) ** 2 - ((b.x - p.x) ** 2 + (b.y - p.y) ** 2));
+      for (let i = 0; i < Math.min(12, c.length); i++) {
+        const e = c[i];
+        addBolt(e.x + rand(-60, 60), e.y - 460, e.x, e.y, "#fff8b0", 0.3);
+        if (!e.boss) e.frozT = Math.max(e.frozT, 0.8);
+        playerHit(e, s.power * 5, 0, 0, "arc");
+      }
+      sound("zap");
+    } else if (kind === "alch") {
+      for (const e of enemiesNear(p.x, p.y, 360)) {
+        if (e.boss) {
+          e.slowT = 2.5;
+          e.slowAmt = Math.max(e.slowAmt, 0.5);
+        } else e.frozT = Math.max(e.frozT, 2.5);
+        e.poisT = Math.max(e.poisT, 4);
+        e.poisDps = Math.max(e.poisDps, s.power * 0.8);
+      }
+      ring(p.x, p.y, 360, "#d8f4ff", 0.6);
+      sound("freeze");
+    } else if (kind === "hang") {
+      let c = enemiesNear(p.x, p.y, 650);
+      shuffle(c);
+      for (let i = 0; i < 8; i++) {
+        const t = c.length ? c[i % c.length] : null, a2 = rand(0, TAU), d = rand(80, 300);
+        const x = t ? t.x + t.vx * 0.4 : p.x + Math.cos(a2) * d, y = t ? t.y + t.vy * 0.4 : p.y + Math.sin(a2) * d;
+        addHazard({ kind: "shell", x, y, r: 80, dmg: s.power * 3.2, life: 0.55 + i * 0.12, max: 0.55 + i * 0.12 });
+      }
+    } else if (kind === "salv") {
+      for (const k of G.pickups) k.vac = k.vac || 1e-3;
+      heal(s.maxHp * 0.25);
+    }
+    emit("overdrive", kind);
+    return true;
+  }
+  function updateOD(dt) {
+    const p = G.player;
+    if (p.odT <= 0) return;
+    if (p.odKind === "util") {
+      const due = Math.floor((OVERDRIVES.util.dur - p.odT) / 0.5) + 1;
+      while (p.odStep < Math.min(5, due)) {
+        p.odStep++;
+        pulse(p.x, p.y, 230, p.s.power * 3 + 20, "#ffe9a8");
+      }
+    }
+    p.odT -= dt;
+    if (p.odT <= 0) {
+      p.odT = 0;
+      if (p.odKind === "thr") G.warp = 1;
+      emit("overdriveEnd", p.odKind);
+    }
+  }
+  function guardK(p) {
+    return p.odT > 0 && p.odKind === "hull" ? 0.2 : 1;
+  }
+  function knockK(p) {
+    return p.s.knockTaken * (p.odT > 0 && p.odKind === "hull" ? 0 : 1);
+  }
+
+  // src/ui/hud.js
+  var cache = {};
+  var hudBottomDirty = true;
+  function resetHud() {
+    cache = {};
+    hudBottomDirty = true;
+  }
+  function markHudLayout() {
+    hudBottomDirty = true;
+  }
+  function setTxt(key, node, v) {
+    if (cache[key] !== v) {
+      cache[key] = v;
+      node.textContent = v;
+    }
+  }
+  function setW(key, node, pct) {
+    const v = Math.round(pct * 10) / 10 + "%";
+    if (cache[key] !== v) {
+      cache[key] = v;
+      node.style.width = v;
+    }
+  }
+  function updateHud() {
+    const p = G.player, s = p.s;
+    let remaining = G.enemies.length;
+    for (let i = 0; i < G.queue.length; i++) remaining += G.queue[i].n;
+    const prog = G.waveState === "inter" ? G.wave > 0 ? 1 : 0 : clamp(1 - remaining / G.waveTotal, 0, 1);
+    setTxt("wave", el.waveLbl, "SECTOR " + G.sector + " · WAVE " + Math.max(1, G.wave) + " · " + G.score);
+    setW("wavef", el.waveFill, prog * 100);
+    setW("hp", el.hpFill, clamp(p.hp / s.maxHp, 0, 1) * 100);
+    setW("sh", el.shFill, s.maxShield > 0 ? clamp(p.shield / s.maxShield, 0, 1) * 100 : 0);
+    setTxt("hpt", el.hpTxt, Math.ceil(p.hp) + " / " + s.maxHp + (p.shield >= 1 ? "  +" + Math.floor(p.shield) : ""));
+    setW("xp", el.xpFill, clamp(p.xp / p.xpNext, 0, 1) * 100);
+    setTxt("lvl", el.lvlLbl, "LV " + p.level);
+    if (cache.bname !== G.build.title) {
+      cache.bname = G.build.title;
+      el.buildName.textContent = G.build.title;
+      el.buildName.style.color = G.build.color;
+    }
+    let key = mutCount(p) + ":";
+    for (let i = 0; i < PATHS.length; i++) key += pathPoints(p, PATHS[i]) + ",";
+    if (cache.chips !== key) {
+      cache.chips = key;
+      let html = "";
+      for (let i = 0; i < PATHS.length; i++) {
+        const v = pathPoints(p, PATHS[i]);
+        if (v > 0) html += '<span class="chip" style="color:' + PATHS[i].color + '">' + PATHS[i].short + v + "</span>";
+      }
+      const mc = mutCount(p);
+      if (mc) html += '<span class="chip" style="color:#ffe27a">&#10022;' + mc + "</span>";
+      el.build2.innerHTML = html;
+      hudBottomDirty = true;
+    }
+    if (hudBottomDirty && !el.hud.classList.contains("hidden")) {
+      hudBottomDirty = false;
+      view.hudBottom = el.hud.getBoundingClientRect().bottom;
+    }
+    if (cache.pts !== p.points) {
+      cache.pts = p.points;
+      el.upBadge.textContent = String(p.points);
+      el.btnUp.classList.toggle("ready", p.points > 0);
+    }
+    const kind = odPath(p), od = OVERDRIVES[kind], ready = p.od >= 100 && p.odT <= 0, act = p.odT > 0;
+    setW("od", el.odFill, act ? p.odT / OVERDRIVES[p.odKind].dur * 100 : clamp(p.od, 0, 100));
+    setTxt("odt", el.odTxt, act ? OVERDRIVES[p.odKind].name + " " + p.odT.toFixed(1) + "s" : ready ? od.name + " READY" + (document.body.classList.contains("touch") ? "" : " · Q") : "OVERDRIVE · " + od.name);
+    const ods = (ready ? "r" : "") + (act ? "a" : "");
+    if (cache.ods !== ods) {
+      cache.ods = ods;
+      for (const n of [el.odBar, el.btnOD, el.btnODT]) {
+        n.classList.toggle("ready", ready);
+        n.classList.toggle("active", act);
+      }
+      el.btnOD.title = od.name + ": " + od.desc;
+    }
+    const pills = [];
+    if (act) pills.push(["#ffe27a", OVERDRIVES[p.odKind].name]);
+    if (p.phoenixReady) pills.push(["#ffb347", "PHOENIX READY"]);
+    if (p.adrenOn) pills.push(["#ff8a8a", "ADRENALINE"]);
+    if (p.slipOn) pills.push(["#6cc7ff", "SLIPSTREAM"]);
+    if (p.blood > 0) pills.push(["#ff6b8a", "BLOODLUST ×" + p.blood]);
+    for (const f of FUSIONS) if (p.mut[f.id]) pills.push(["#ffe27a", "✦ " + f.name.toUpperCase()]);
+    const pk = pills.map((x) => x[1]).join("|");
+    if (cache.pills !== pk) {
+      cache.pills = pk;
+      el.status.innerHTML = pills.map((x) => '<span class="pill" style="color:' + x[0] + '">' + x[1] + "</span>").join("");
+      hudBottomDirty = true;
+    }
+    const cool = p.charges < 1;
+    if (cache.cool !== cool) {
+      cache.cool = cool;
+      el.btnDash.classList.toggle("cool", cool);
+    }
+  }
+
+  // src/render/gfx.js
+  var gfx = { ctx: null };
+  function circle(x, y, r) {
+    const c = gfx.ctx;
+    c.beginPath();
+    c.arc(x, y, r, 0, TAU);
+  }
+  function orb(x, y, r, fill, line, alpha) {
+    const ctx = gfx.ctx;
+    ctx.globalAlpha = 0.2;
+    ctx.fillStyle = "#000";
+    circle(x + r * 0.1, y + r * 0.2 + 2, r * 1.03);
+    ctx.fill();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = fill;
+    circle(x, y, r);
+    ctx.fill();
+    ctx.globalAlpha = alpha * 0.28;
+    ctx.fillStyle = "#fff";
+    circle(x - r * 0.12, y - r * 0.14, r * 0.68);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = line;
+    ctx.lineWidth = Math.max(1.5, r * 0.085);
+    circle(x, y, r);
+    ctx.stroke();
+    ctx.globalAlpha = 0.62;
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.ellipse(x - r * 0.36, y - r * 0.42, r * 0.3, r * 0.17, -0.65, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 0.3;
+    circle(x + r * 0.42, y + r * 0.46, r * 0.09);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  // src/sim/enemies/swarm.js
+  function update(e, c) {
+    let a2;
+    if (c.d < 340 && !c.onLure) {
+      const tx0 = e.x + c.dx, ty0 = e.y + c.dy;
+      const pa = Math.atan2(e.y - ty0, e.x - tx0), err = angDiff(pa, e.slotA + e.t * 0.2);
+      const off2 = Math.abs(err) > 0.6, ringR = off2 ? Math.max(110, c.d - 30) : Math.max(0, c.d * 0.5 - 20);
+      const ta = pa + clamp(err, -0.9, 0.9);
+      a2 = Math.atan2(ty0 + Math.sin(ta) * ringR - e.y, tx0 + Math.cos(ta) * ringR - e.x) + Math.sin(e.t * 3.2 + e.bob) * 0.15;
+    } else a2 = Math.atan2(c.dy, c.dx) + e.side * 0.75 * clamp((c.d - 90) / 260, 0, 1) + Math.sin(e.t * 3.2 + e.bob) * 0.32;
+    steer(e, Math.cos(a2), Math.sin(a2), e.spd, c.dt, 4.5);
+  }
+  function draw(e, fill) {
+    const ctx = gfx.ctx, x = e.x, y = e.y, r = e.r, a2 = Math.atan2(e.vy, e.vx);
+    ctx.fillStyle = fill;
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(a2 + 2.2) * r * 0.95, y + Math.sin(a2 + 2.2) * r * 0.95);
+    ctx.lineTo(x - Math.cos(a2) * r * 2.2, y - Math.sin(a2) * r * 2.2);
+    ctx.lineTo(x + Math.cos(a2 - 2.2) * r * 0.95, y + Math.sin(a2 - 2.2) * r * 0.95);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    orb(x, y, r, fill, e.line, 0.82);
+  }
+  defineEnemy({
+    id: "swarmer",
+    r: 11,
+    hp: 14,
+    spd: 165,
+    touch: 6,
+    xp: 2,
+    mass: 0.6,
+    cost: 1,
+    fill: "#ff6b8a",
+    line: "#ffd0da",
+    unlock: { wave: 1, w: 6 },
+    update,
+    draw
+  });
+  defineEnemy({
+    id: "mite",
+    r: 8,
+    hp: 7,
+    spd: 215,
+    touch: 5,
+    xp: 1,
+    mass: 0.4,
+    cost: 1,
+    fill: "#ffc14d",
+    line: "#fff0c8",
+    update,
+    draw
+  });
+
   // src/sim/enemies/shooter.js
   defineEnemy({
     id: "shooter",
@@ -2636,13 +2878,13 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       e.stT -= dt * c.sm;
       if (e.stT <= 0) {
         if (d < 640 && !G.dead && !c.onLure) {
-          const bs = 225 * (1 + 0.5 * (c.sc.spd - 1)), bd = 8 * c.sc.dmg;
-          enemyShoot(e, e.dir, bs, bd);
+          const bs = 225 * (1 + 0.5 * (c.sc.spd - 1)), bd = 8 * c.sc.dmg, a2 = leadAngle(e, bs);
+          enemyShoot(e, a2, bs, bd);
           if (e.elite || G.wave >= 12) {
-            enemyShoot(e, e.dir + 0.22, bs, bd);
-            enemyShoot(e, e.dir - 0.22, bs, bd);
+            enemyShoot(e, a2 + 0.22, bs, bd);
+            enemyShoot(e, a2 - 0.22, bs, bd);
           }
-          sound("eshoot");
+          sound("eshoot", 0, e.x);
           e.vx -= nx * 60;
           e.vy -= ny * 60;
         }
@@ -2748,10 +2990,12 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
         steer(e, c.nx, c.ny, e.spd, dt, 3.5);
         e.stT -= dt;
         if (e.stT <= 0 && c.d < 340 && !G.dead) {
-          e.st = "wind";
-          e.stT = Math.max(0.45, 0.72 - G.wave * 8e-3);
-          e.dir = Math.atan2(c.dy, c.dx);
-          sound("charge");
+          if (takeToken(e)) {
+            e.st = "wind";
+            e.stT = Math.max(0.45, 0.72 - G.wave * 8e-3);
+            e.dir = Math.atan2(c.dy, c.dx);
+            sound("charge", 0, e.x);
+          } else e.stT = 0.35;
         }
       } else if (e.st === "wind") {
         steer(e, 0, 0, 0, dt, 8);
@@ -2769,6 +3013,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
         if (e.stT <= 0) {
           e.st = "rest";
           e.stT = 0.7;
+          releaseToken(e);
         }
       } else {
         steer(e, 0, 0, 0, dt, 5);
@@ -2781,6 +3026,9 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     },
     lunging(e) {
       return e.st === "lunge";
+    },
+    warn(e) {
+      return e.st === "wind" || e.st === "lunge";
     },
     telegraph(e) {
       if (e.st === "wind") drawLane(e, 300);
@@ -2872,9 +3120,11 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
         steer(e, c.nx, c.ny, e.spd, dt, 2.6);
         e.stT -= dt;
         if (e.stT <= 0 && c.d < 190 && !G.dead) {
-          e.st = "inflate";
-          e.stT = INFLATE_T;
-          sound("charge");
+          if (takeToken(e)) {
+            e.st = "inflate";
+            e.stT = INFLATE_T;
+            sound("charge", 0, e.x);
+          } else e.stT = 0.3;
         }
       } else if (e.st === "inflate") {
         steer(e, 0, 0, 0, dt, 6);
@@ -2886,6 +3136,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
           sound("pop", 30);
           e.st = "rest";
           e.stT = 1.3;
+          releaseToken(e);
         }
       } else {
         steer(e, 0, 0, 0, dt, 3);
@@ -2895,6 +3146,9 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
           e.stT = rand(0.6, 1.2);
         }
       }
+    },
+    warn(e) {
+      return e.st === "inflate";
     },
     telegraph(e) {
       if (e.st !== "inflate") return;
@@ -2944,13 +3198,16 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       e.dir = Math.atan2(c.dy, c.dx);
       e.stT -= dt;
       if (e.stT <= 0 && d < 760 && !G.dead && !c.onLure) {
-        e.st = "aim";
-        e.stT = e.aux = cfg.aimT(e);
-        sound("charge");
+        if (e.boss || takeToken(e)) {
+          e.st = "aim";
+          e.stT = e.aux = cfg.aimT(e);
+          sound("charge", 0, e.x);
+        } else e.stT = 0.4;
       }
     } else if (e.st === "aim") {
       steer(e, 0, 0, 0, dt, 6);
-      if (e.stT > LOCK_T) e.dir += angDiff(e.dir, Math.atan2(c.dy, c.dx)) * Math.min(1, 5 * dt);
+      const want = c.onLure ? Math.atan2(c.dy, c.dx) : leadAngle(e, 640 * (1 + 0.5 * (c.sc.spd - 1)));
+      if (e.stT > LOCK_T) e.dir += angDiff(e.dir, want) * Math.min(1, 5 * dt);
       e.stT -= dt;
       if (e.stT <= 0) {
         const sp = 640 * (1 + 0.5 * (c.sc.spd - 1)), dmg = cfg.dmg * c.sc.dmg;
@@ -2960,6 +3217,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
         e.vy -= Math.sin(e.dir) * 120;
         e.st = "rest";
         e.stT = cfg.rest(e);
+        releaseToken(e);
       }
     } else {
       steer(e, 0, 0, 0, dt, 4);
@@ -3023,6 +3281,9 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     telegraph(e) {
       sightLine(e, 900);
     },
+    warn(e) {
+      return e.st === "aim";
+    },
     draw(e, fill, toP) {
       drawLancer(e, fill, toP, false);
     }
@@ -3063,6 +3324,9 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     },
     telegraph(e) {
       sightLine(e, 1e3);
+    },
+    warn(e) {
+      return e.st === "aim";
     },
     draw(e, fill, toP) {
       drawLancer(e, fill, toP, true);
@@ -3301,6 +3565,9 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     lunging(e) {
       return e.st === "charge";
     },
+    warn(e) {
+      return e.st === "chargeT";
+    },
     telegraph(e) {
       if (e.st === "chargeT") drawLane(e, 420);
     },
@@ -3435,6 +3702,9 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     lunging(e) {
       return e.st === "charge";
     },
+    warn(e) {
+      return e.st === "chargeT" || e.st === "ringT";
+    },
     telegraph(e) {
       if (e.st === "chargeT") drawLane(e, 420);
       else if (e.st === "ringT") {
@@ -3466,7 +3736,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     return 1 + 0.5 * (sc.spd - 1);
   }
   function fan(e, n, spread, speed, dmg, r) {
-    const a0 = Math.atan2(G.player.y - e.y, G.player.x - e.x);
+    const a0 = leadAngle(e, speed);
     for (let i = 0; i < n; i++) enemyShoot(e, a0 + (i - (n - 1) / 2) * spread, speed, dmg, r);
   }
   function hydraSpit(e, c, n) {
@@ -3476,7 +3746,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       if (e.stT <= 0 && !G.dead && c.d < 800) {
         e.st = "spitT";
         e.stT = 0.45;
-        sound("charge");
+        sound("charge", 0, e.x);
       }
       return false;
     }
@@ -3550,6 +3820,9 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
         steer(e, Math.cos(a2), Math.sin(a2), e.spd, c.dt, 2);
       }
     },
+    warn(e) {
+      return e.st === "spitT";
+    },
     draw(e, fill, toP) {
       drawHydra(e, fill, toP, 3);
     }
@@ -3575,6 +3848,9 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       if (hydraSpit(e, c, G.bossPhase >= 2 ? 5 : 3)) return;
       const a2 = Math.atan2(c.dy, c.dx) + e.side * (c.d < 280 ? 1.5 : 0.8);
       steer(e, Math.cos(a2), Math.sin(a2), e.spd, c.dt, 2.5);
+    },
+    warn(e) {
+      return e.st === "spitT";
     },
     draw(e, fill, toP) {
       drawHydra(e, fill, toP, 1);
@@ -3625,7 +3901,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
           for (let k = 0; k < n; k++) {
             const a2 = e.aux + k * TAU / n, ux = Math.cos(a2), uy = Math.sin(a2), t = vx * ux + vy * uy;
             if (t > e.r && Math.abs(vx * uy - vy * ux) < BEAM_W / 2 + p.r * 0.5) {
-              if (hurtPlayer(10 * c.sc.dmg)) e.aux2 = 0.35;
+              if (hurtPlayer(10 * c.sc.dmg, e.x, e.y)) e.aux2 = 0.35;
               break;
             }
           }
@@ -3646,6 +3922,9 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
           e.spin = -e.spin;
         }
       }
+    },
+    warn(e) {
+      return e.st === "warm";
     },
     telegraph(e) {
       if (e.st === "cool") return;
@@ -4392,7 +4671,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
   var TAP_MS = 180;
   var TAP_PX = 14;
   var STICK_R = 54;
-  var opt = { touchUI: false, auto: false, levelUp: "quick", vibrate: true };
+  var opt = { touchUI: false, auto: false, levelUp: "quick", vibrate: true, shakeK: 1 };
   var input = {
     keys: {},
     mouseX: 640,
@@ -4401,7 +4680,8 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     last: "mouse",
     move: null,
     aim: null,
-    dashQueued: false
+    dashQueued: false,
+    odQueued: false
   };
   function resetInput() {
     input.keys = {};
@@ -4409,6 +4689,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     input.move = null;
     input.aim = null;
     input.dashQueued = false;
+    input.odQueued = false;
   }
 
   // src/sim/player.js
@@ -4449,7 +4730,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
         s.bspeed,
         s.bsize * (surge ? 1.8 : 1),
         s.dmg * (surge ? 3 : 1),
-        s.pierce + (surge ? 2 : 0),
+        s.pierce + (surge ? 2 : 0) + (odActive(p, "ord") ? 2 : 0),
         s.blife,
         col,
         { knock: s.knock * (surge ? 1.8 : 1), cluster: s.cluster, surge, bounce: s.bounce, rail: s.rail }
@@ -4518,12 +4799,17 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     MOD.speed = 1;
     const ms = active.onModify;
     for (let i = 0; i < ms.length; i++) ms[i].onModify(p, MOD);
+    if (odActive(p, "ord")) MOD.rate *= 2;
     p.dynD = MOD.dmg;
     p.dynR = MOD.rate;
     p.dynS = MOD.speed;
     if (input.dashQueued) {
       input.dashQueued = false;
       tryDash(ix, iy);
+    }
+    if (input.odQueued) {
+      input.odQueued = false;
+      triggerOD();
     }
     p.px = p.x;
     p.py = p.y;
@@ -4573,6 +4859,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     p.invuln = Math.max(0, p.invuln - dt);
     p.mercy = Math.max(0, p.mercy - dt);
     p.hurtFlash = Math.max(0, p.hurtFlash - dt);
+    p.sqK *= Math.max(0, 1 - 8 * dt);
     p.recoil = Math.max(0, p.recoil - dt * 9);
     p.hp = Math.min(s.maxHp, p.hp + s.regen * dt);
     p.shieldDelay -= dt;
@@ -4602,15 +4889,37 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
   function sectorBoss(sector) {
     return SECTOR_BOSSES[(sector - 1) % SECTOR_BOSSES.length];
   }
+  var SECTOR_CURVE = [
+    { name: "build-up", budget: 0.85, interval: 1.15 },
+    { name: "steady", budget: 1, interval: 1 },
+    { name: "mini-boss", budget: 1, interval: 1 },
+    { name: "peak", budget: 1.15, interval: 0.85 },
+    { name: "guardian", budget: 1, interval: 1 }
+  ];
+  function pickForm(w) {
+    if (w < 3) return "stream";
+    const r = rnd();
+    return r < 0.3 ? "encircle" : r < 0.6 ? "pincer" : "stream";
+  }
+  function directorUpdate(clearT) {
+    const p = G.player, hpF = p.hp / p.s.maxHp, expected = 6 + G.waveTotal * 1.2;
+    let target = 1;
+    if (hpF < 0.4) target = 0.88;
+    else if (hpF > 0.8 && clearT < expected * 0.8) target = 1.12;
+    else if (hpF > 0.6) target = 1.03;
+    G.dirK = Math.max(0.85, Math.min(1.15, G.dirK + (target - G.dirK) * 0.5));
+  }
   function startWave(w) {
     G.wave = w;
     G.sector = sectorOf(w);
     G.queue = [];
     for (let i = 0; i < G.pickups.length; i++) G.pickups[i].vac = false;
     const isBoss = w % 5 === 0, mini = w % 5 === 3 ? MINI_BOSSES[(G.sector - 1) % MINI_BOSSES.length] : null;
-    let budget = 4 + w * 3.4 + G.sector * 1.5;
+    const pos = (w - 1) % 5, curve = SECTOR_CURVE[pos];
+    let budget = (4 + w * 3.4 + G.sector * 1.5) * curve.budget * G.dirK;
     if (isBoss) budget *= 0.55;
     else if (mini) budget *= 0.7;
+    G.spawnMul = curve.interval / G.dirK;
     const pool = [];
     let tw = 0;
     for (const u of UNLOCK) if (u.wave <= w) {
@@ -4634,9 +4943,13 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       }
       if (pick.type === "swarmer") {
         const n = Math.min(Math.floor(budget), randi(3, 5));
-        G.queue.push({ type: "swarmer", n });
+        G.queue.push({ type: "swarmer", n, form: pickForm(w) });
         budget -= n;
         total += n;
+      } else if (w >= 6 && budget >= cost * 3 && rnd() < 0.2) {
+        G.queue.push({ type: pick.type, n: 3, form: rnd() < 0.5 ? "pincer" : "encircle" });
+        budget -= cost * 3;
+        total += 3;
       } else {
         G.queue.push({ type: pick.type, n: 1 });
         budget -= cost;
@@ -4668,15 +4981,26 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       sound("wave");
     }
   }
+  function formationAngles(item, a2) {
+    const out = [], n = item.n;
+    for (let i = 0; i < n; i++) {
+      if (item.form === "encircle") out.push(a2 + i * TAU / n);
+      else if (item.form === "pincer") {
+        const side = i % 2, k = Math.floor(i / 2), m = Math.ceil((n - side) / 2);
+        out.push(a2 + side * Math.PI + (k - (m - 1) / 2) * 0.12);
+      } else out.push(a2 + (i - (n - 1) / 2) * (item.boss ? 0.4 : 0.1));
+    }
+    return out;
+  }
   function spawnFromQueue() {
     const item = G.queue.shift();
     if (!item) return;
     const p = G.player;
     const viewR = Math.hypot(view.W, view.H) / 2 / view.VS + 70;
-    const a2 = rand(0, TAU);
+    const angles = formationAngles(item, rand(0, TAU));
     const eliteChance = G.wave >= 4 ? Math.min(0.22, 0.03 * (G.wave - 3)) : 0;
     for (let i = 0; i < item.n; i++) {
-      const aa = a2 + (i - (item.n - 1) / 2) * (item.boss ? 0.4 : 0.1), dd = viewR + rand(0, 60) + (item.boss ? 60 : 0);
+      const aa = angles[i], dd = viewR + rand(0, 60) + (item.boss ? 60 : 0);
       const elite = !item.boss && item.type !== "swarmer" && rnd() < eliteChance;
       spawnEnemy(item.type, p.x + Math.cos(aa) * dd, p.y + Math.sin(aa) * dd, elite);
     }
@@ -4693,12 +5017,14 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       const cap = Math.min(90, 26 + G.wave * 3);
       if (G.spawnT <= 0 && G.enemies.length < cap) {
         spawnFromQueue();
-        G.spawnT = Math.max(0.28, 1.25 - G.wave * 0.055) * rand(0.8, 1.2);
+        const hurt = G.player.hp < G.player.s.maxHp * 0.25 ? 1.25 : 1;
+        G.spawnT = Math.max(0.28, 1.25 - G.wave * 0.055) * rand(0.8, 1.2) * G.spawnMul * hurt;
       }
       if (G.enemies.length === 0 && G.spawnT > 0.5) G.spawnT = 0.5;
     } else if (G.enemies.length === 0) {
       G.waveState = "inter";
-      G.interT = 2.6;
+      G.interT = G.wave % 5 === 0 ? 4 : 2.6;
+      directorUpdate(G.time - G.waveStart);
       const p = G.player, s = p.s, info = { sub: "+" + 50 * G.wave + " score · hull patched" };
       G.score += 50 * G.wave;
       heal(s.maxHp * (0.12 + s.waveHeal));
@@ -4932,7 +5258,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
         let handled = false;
         for (let j = 0; j < hs.length && !handled; j++) handled = hs[j].onEnemyShot(b);
         if (handled) continue;
-        hurtPlayer(b.dmg);
+        hurtPlayer(b.dmg, b.x - b.vx, b.y - b.vy);
         burst(b.x, b.y, "#ff9a8a", 5, 120, 2.4);
       }
     }
@@ -5093,6 +5419,15 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       allies: [],
       hazards: [],
       lure: null,
+      warp: 1,
+      tokens: 0,
+      slotSeq: 0,
+      dirK: 1,
+      spawnMul: 1,
+      trauma: 0,
+      kickX: 0,
+      kickY: 0,
+      hurtArcs: [],
       ehazards: [],
       shards: [],
       bosses: [],
@@ -5145,15 +5480,19 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     cam.px = cam.x;
     cam.py = cam.y;
     rebuildGrid();
-    if (!G.dead) updatePlayer(dt);
+    if (!G.dead) {
+      updateOD(dt);
+      updatePlayer(dt);
+    }
     updateWave(dt);
     updateAllies(dt);
-    updateEnemies(dt);
+    const ew = dt * G.warp;
+    updateEnemies(ew);
     updateBossPhase();
-    updateEHazards(dt);
+    updateEHazards(ew);
     updateHazards(dt);
     updateBullets(dt);
-    updateEBullets(dt);
+    updateEBullets(ew);
     updatePickups(dt);
     updateParts(dt);
     compact(G.enemies, notDead);
@@ -5171,11 +5510,17 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     const tx = p.x + (screenToWorldX(input.mouseX) - p.x) * look, ty = p.y + (screenToWorldY(input.mouseY) - p.y) * look;
     cam.x = lerp(cam.x, tx, Math.min(1, 6 * dt));
     cam.y = lerp(cam.y, ty, Math.min(1, 6 * dt));
-    G.shake = Math.max(0, G.shake - (18 * G.shake + 6) * dt * 0.35);
-    if (G.shake > 0.1) {
-      G.shx = crand(-1, 1) * G.shake;
-      G.shy = crand(-1, 1) * G.shake;
-    } else G.shx = G.shy = 0;
+    G.trauma = Math.max(0, G.trauma - 1.4 * dt);
+    const amp = 22 * opt.shakeK * G.trauma * G.trauma, t = G.time;
+    G.kickX *= Math.max(0, 1 - 14 * dt);
+    G.kickY *= Math.max(0, 1 - 14 * dt);
+    G.shx = amp * (Math.sin(t * 37.1) + Math.sin(t * 23.7 + 1.3)) * 0.5 + G.kickX * opt.shakeK;
+    G.shy = amp * (Math.sin(t * 31.3 + 2.1) + Math.sin(t * 19.9 + 0.4)) * 0.5 + G.kickY * opt.shakeK;
+    G.shake = G.trauma * 18;
+    for (let i = G.hurtArcs.length - 1; i >= 0; i--) {
+      G.hurtArcs[i].t -= dt;
+      if (G.hurtArcs[i].t <= 0) G.hurtArcs.splice(i, 1);
+    }
     G.flash = Math.max(0, G.flash - dt);
     if (G.banner) {
       G.banner.t += dt;
@@ -5308,6 +5653,18 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
   }
 
   // src/fx/audio.js
+  function panFor(x) {
+    if (x === void 0 || x === null) return 0;
+    return clamp((x - cam.x) * view.VS / (view.W / 2), -1, 1) * 0.75;
+  }
+  var OUT = null;
+  var lastPop = 0;
+  var combo = 0;
+  function comboStep(now) {
+    combo = now - lastPop < 600 ? Math.min(14, combo + 1) : 0;
+    lastPop = now;
+    return 1 + 0.035 * combo;
+  }
   var Snd = { ac: null, master: null, noiseBuf: null, muted: load("ff_mute") === "1", last: {} };
   function isMuted() {
     return Snd.muted;
@@ -5362,7 +5719,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     g.gain.exponentialRampToValueAtTime(Math.max(2e-4, vol), t + 8e-3);
     g.gain.exponentialRampToValueAtTime(1e-4, t + dur);
     o.connect(g);
-    g.connect(Snd.master);
+    g.connect(OUT || Snd.master);
     o.start(t);
     o.stop(t + dur + 0.03);
   }
@@ -5377,17 +5734,24 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     g.gain.exponentialRampToValueAtTime(1e-4, t + dur);
     s.connect(f);
     f.connect(g);
-    g.connect(Snd.master);
+    g.connect(OUT || Snd.master);
     s.start(t);
     s.stop(t + dur + 0.03);
   }
-  var GAP = { shoot: 55, hit: 45, pop: 40, pick: 45, boom: 90, hurt: 120, eshoot: 90, zap: 70, freeze: 90, mine: 160 };
-  function sfx(name, size) {
+  var GAP = { heart: 300, shoot: 55, hit: 45, pop: 40, pick: 45, boom: 90, hurt: 120, eshoot: 90, zap: 70, freeze: 90, mine: 160 };
+  function sfx(name, size, x) {
     if (!Snd.ac || Snd.muted || Snd.ac.state !== "running") return;
     const now = performance.now();
     if (now - (Snd.last[name] || 0) < (GAP[name] || 30)) return;
     Snd.last[name] = now;
     try {
+      const pan = panFor(x);
+      OUT = null;
+      if (pan !== 0 && Snd.ac.createStereoPanner) {
+        OUT = Snd.ac.createStereoPanner();
+        OUT.pan.value = pan;
+        OUT.connect(Snd.master);
+      }
       switch (name) {
         case "shoot":
           tone("triangle", crand(560, 640), 260, 0.07, 0.1);
@@ -5399,7 +5763,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
           tone("sine", crand(300, 380), 180, 0.05, 0.1);
           break;
         case "pop": {
-          const pf = clamp(980 - (size || 14) * 16, 300, 860) * crand(0.92, 1.08);
+          const pf = clamp(980 - (size || 14) * 16, 300, 860) * crand(0.92, 1.08) * comboStep(now);
           tone("sine", pf, pf * 1.9, 0.07, 0.16);
           noise(0.05, 0.1, clamp(pf * 4, 1400, 3600));
           break;
@@ -5470,11 +5834,25 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
           tone("sawtooth", 330, 55, 0.9, 0.22);
           noise(0.6, 0.3, 800);
           break;
+        case "heart":
+          tone("sine", 78, 48, 0.14, 0.32);
+          tone("sine", 70, 44, 0.16, 0.24, 0.17);
+          break;
+        case "ready":
+          tone("triangle", 784, 784, 0.08, 0.12);
+          tone("triangle", 1175, 1175, 0.16, 0.12, 0.07);
+          break;
+        case "overdrive":
+          noise(0.4, 0.3, 2400);
+          tone("sawtooth", 160, 640, 0.35, 0.12);
+          tone("triangle", 523, 1046, 0.4, 0.14, 0.05);
+          break;
         default:
           break;
       }
     } catch (e) {
     }
+    OUT = null;
   }
   function attachAudio() {
     on("sfx", sfx);
@@ -5511,8 +5889,15 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     el.optAuto.classList.toggle("on", opt.auto);
     el.optAutoUp.textContent = "Level-up picks: " + LEVELUP_LABEL[opt.levelUp];
     el.optAutoUp.classList.toggle("on", opt.levelUp !== "off");
-    el.optVibrate.textContent = "Vibration: " + (opt.vibrate ? "ON" : "OFF");
+    el.optVibrate.textContent = "Vibration (Android): " + (opt.vibrate ? "ON" : "OFF");
     el.optVibrate.classList.toggle("on", opt.vibrate);
+    el.optShake.textContent = "Screen shake: " + (opt.shakeK >= 1 ? "FULL" : opt.shakeK > 0 ? "LOW" : "OFF");
+    el.optShake.classList.toggle("on", opt.shakeK > 0);
+    const fsOk = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+    el.optFull.style.display = fsOk ? "" : "none";
+    const fsOn = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    el.optFull.textContent = "Fullscreen + landscape: " + (fsOn ? "ON" : "OFF");
+    el.optFull.classList.toggle("on", fsOn);
     el.sndWave.style.display = muted ? "none" : "";
     el.btnMute.style.opacity = muted ? "0.55" : "1";
     el.btnAuto.classList.toggle("on", opt.auto);
@@ -5526,6 +5911,30 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
   function toggleMute() {
     setMuted(!isMuted());
     refreshOptions();
+  }
+  function toggleFullscreen() {
+    const d = document, root = d.documentElement;
+    try {
+      if (d.fullscreenElement || d.webkitFullscreenElement) {
+        (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+        return;
+      }
+      const req = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (!req) return;
+      const pr = req.call(root, { navigationUI: "hide" });
+      const lock = () => {
+        try {
+          const o = screen.orientation;
+          if (o && o.lock) o.lock("landscape").catch(() => {
+          });
+        } catch (e) {
+        }
+      };
+      if (pr && pr.then) pr.then(lock).catch(() => {
+      });
+      else lock();
+    } catch (e) {
+    }
   }
   function resumeClock() {
     ui.resetClock = true;
@@ -5854,6 +6263,13 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       refreshOptions();
     });
     bind("btnMutReroll", rerollMutation);
+    bind("optShake", () => {
+      opt.shakeK = opt.shakeK >= 1 ? 0.4 : opt.shakeK > 0 ? 0 : 1;
+      store("ff_shake", String(opt.shakeK));
+      refreshOptions();
+    });
+    bind("optFull", toggleFullscreen);
+    document.addEventListener("fullscreenchange", refreshOptions);
     bind("btnQuickTree", () => {
       hideQuick();
       openUpgrades();
@@ -5924,6 +6340,8 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     const lv = load("ff_levelup");
     opt.levelUp = lv === "quick" || lv === "full" || lv === "off" ? lv : load("ff_autoup") === "0" ? "off" : "quick";
     opt.vibrate = load("ff_vibrate") !== "0";
+    const sk = parseFloat(load("ff_shake"));
+    opt.shakeK = sk === 0 || sk === 0.4 || sk === 1 ? sk : mq("(prefers-reduced-motion: reduce)") ? 0.4 : 1;
     input.last = opt.touchUI ? "touch" : "mouse";
   }
   function toggleAuto() {
@@ -5974,6 +6392,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
         hideQuick();
         openUpgrades();
       } else if (c === "KeyF") toggleAuto();
+      else if (c === "KeyQ") input.odQueued = true;
       else if (digit >= 1 && digit <= 3 && quickOpen()) quickBuy(digit - 1);
     } else if (st === "paused") {
       if (c === "KeyP" || c === "Escape") resumeGame();
@@ -6079,6 +6498,12 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       e.stopPropagation();
       initAudio();
       if (ui.state === "play") input.dashQueued = true;
+    });
+    for (const b of [el.btnOD, el.btnODT]) b.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      initAudio();
+      if (ui.state === "play") input.odQueued = true;
     });
     el.btnAuto.addEventListener("pointerdown", (e) => {
       e.preventDefault();
@@ -6413,7 +6838,10 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
     }
+    const sq = e.sqK > 0.01 ? e.sqK * Math.cos((G2.time - e.sqT0) * 24) : 0;
+    if (sq) squashAround(ctx, x, y, e.sqA, sq);
     ENEMY[e.type].draw(e, fill, toP);
+    if (sq) ctx.restore();
     if (e.shield > 0.5) {
       const k = clamp(e.shield / (e.shieldCap || e.shield), 0, 1), rr = r + 8;
       ctx.globalAlpha = 0.25 + 0.55 * k;
@@ -6495,6 +6923,14 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
         ctx.fill();
       }
     }
+  }
+  function squashAround(ctx, x, y, a2, sq) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(a2);
+    ctx.scale(1 - sq, 1 + sq * 0.8);
+    ctx.rotate(-a2);
+    ctx.translate(-x, -y);
   }
   function drawEnemies(G2) {
     const es = G2.enemies;
@@ -6677,6 +7113,28 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     const ctx = gfx.ctx, p = G2.player, s = p.s, u = p.up, x = p.x, y = p.y, r = p.r;
     const accent = G2.build.color;
     const blink = p.invuln > 0 && p.dashT <= 0 && Math.sin(G2.time * 50) > 0;
+    if (p.odT > 0) {
+      ctx.globalAlpha = 0.35 + 0.2 * Math.sin(G2.time * 14);
+      ctx.strokeStyle = p.odKind === "hull" ? "#8dffc4" : "#ffe27a";
+      ctx.lineWidth = 5;
+      circle(x, y, r + 26 + Math.sin(G2.time * 9) * 3);
+      ctx.stroke();
+      ctx.globalAlpha = 0.12;
+      ctx.fillStyle = ctx.strokeStyle;
+      circle(x, y, r + 24);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (p.od >= 100) {
+      ctx.globalAlpha = 0.3 + 0.25 * Math.sin(G2.time * 5);
+      ctx.strokeStyle = "#ffe27a";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 8]);
+      ctx.lineDashOffset = -G2.time * 30;
+      circle(x, y, r + 30);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
     if (s.fieldR > 0) {
       ctx.globalAlpha = 0.07;
       ctx.fillStyle = "#fff06a";
@@ -6917,6 +7375,48 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       }
       ctx.globalAlpha = 1;
     }
+    const pulseA = 0.6 + 0.4 * Math.sin(G2.time * 16);
+    for (let i = 0; i < G2.enemies.length; i++) {
+      const e = G2.enemies[i], T = ENEMY[e.type];
+      if (!T.warn || e.dead || !T.warn(e)) continue;
+      const sx = (e.x - cam.x) * VS + W / 2, sy = (e.y - cam.y) * VS + H / 2;
+      if (sx > -e.r && sx < W + e.r && sy > -e.r && sy < H + e.r) continue;
+      const m = 34, px = clamp(sx, m + S.l, W - m - S.r), py = clamp(sy, Math.max(m + S.t, view.hudBottom + 22), H - m - S.b);
+      ctx.globalAlpha = 0.9 * pulseA;
+      ctx.fillStyle = "#ff3b4f";
+      circle(px, py, 13);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "#ffe0e4";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#fff";
+      ctx.font = "900 16px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("!", px, py + 1);
+    }
+    ctx.globalAlpha = 1;
+    if (G2.hurtArcs.length) {
+      const R = Math.min(W, H) * 0.42;
+      ctx.lineCap = "round";
+      for (const h of G2.hurtArcs) {
+        ctx.globalAlpha = 0.85 * (h.t / h.max);
+        ctx.strokeStyle = "#ff4a5e";
+        ctx.lineWidth = 6 + 8 * h.k;
+        ctx.beginPath();
+        ctx.arc(W / 2, H / 2, R, h.a - 0.34, h.a + 0.34);
+        ctx.stroke();
+      }
+      ctx.lineCap = "butt";
+      ctx.globalAlpha = 1;
+    }
+    if (G2.warp < 1) {
+      ctx.globalAlpha = 0.12;
+      ctx.fillStyle = "#6cc7ff";
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
     const low = p.hp / p.s.maxHp < 0.3 && !G2.dead ? 0.16 + 0.1 * Math.sin(G2.time * 6) : 0;
     const v = Math.max(low, G2.flash * 0.9);
     if (v > 0.01) drawVignette(clamp(v, 0, 0.6));
@@ -7026,7 +7526,12 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       drawEnemies(G2);
       drawAllies(G2);
       drawBullets(G2);
-      if (!G2.dead) drawPlayer(G2);
+      if (!G2.dead) {
+        const p = G2.player, sq = p.sqK > 0.01 ? p.sqK * Math.cos((G2.time - p.sqT0) * 22) : 0;
+        if (sq) squashAround(ctx, p.x, p.y, p.sqA, sq);
+        drawPlayer(G2);
+        if (sq) ctx.restore();
+      }
       drawTexts(G2);
       drawOverlay(G2, playing);
     } finally {
@@ -7040,6 +7545,20 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
     try {
       if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(ms);
     } catch (e) {
+    }
+  }
+  var beatT = 0;
+  function tickJuice(dt) {
+    if (!G || G.dead) return;
+    const p = G.player, f = p.hp / p.s.maxHp;
+    if (f >= 0.3) {
+      beatT = 0;
+      return;
+    }
+    beatT -= dt;
+    if (beatT <= 0) {
+      sound("heart");
+      beatT = 0.45 + 0.9 * (f / 0.3);
     }
   }
   function attachJuice() {
@@ -7058,19 +7577,27 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
         shake(10);
       } else {
         if (e.r > 30) {
-          sound("boom");
+          sound("boom", 0, e.x);
           shake(6);
-        } else sound("pop", e.r);
+        } else sound("pop", e.r, e.x);
         if (e.elite) hitStop(0.07, 0.35);
       }
     });
-    on("playerHurt", (taken, dmg, absorbed) => {
+    on("playerHurt", (taken, dmg, absorbed, sx, sy) => {
       const p = G.player;
       if (taken >= 15) hitStop(0.05, 0.4);
       if (absorbed > 0) ring(p.x, p.y, p.r + 16, "#bff3ff", 0.22);
+      let kx = 0, ky = 0;
+      if (sx !== void 0) {
+        const a2 = Math.atan2(sy - p.y, sx - p.x), k = Math.min(1, 0.35 + taken / 25);
+        G.hurtArcs.push({ a: a2, t: 0.9, max: 0.9, k });
+        if (G.hurtArcs.length > 6) G.hurtArcs.shift();
+        kx = -Math.cos(a2) * 9 * k;
+        ky = -Math.sin(a2) * 9 * k;
+      }
       if (dmg > 0) {
         G.flash = Math.max(G.flash, 0.28);
-        shake(4 + dmg * 0.35);
+        shake(4 + dmg * 0.35, kx, ky);
         addText(p.x, p.y - p.r - 10, "-" + Math.max(1, Math.round(dmg)), "#ff8a8a", 15);
         vibrate(dmg >= 15 ? 45 : 20);
       }
@@ -7128,6 +7655,16 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       ring(e.x, e.y, e.r + 12, "#9fe8ff", 0.3);
       sound("freeze");
     });
+    on("odReady", () => {
+      sound("ready");
+      vibrate(30);
+    });
+    on("overdrive", () => {
+      sound("overdrive");
+      hitStop(0.05, 0.3);
+      G.flash = Math.max(G.flash, 0.15);
+      vibrate([30, 30, 60]);
+    });
     on("dash", (p) => {
       ring(p.x, p.y, p.r + 22, "#bfeaff", 0.25);
       sound("dash");
@@ -7159,6 +7696,7 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       }
       render(G, Math.min(1, acc / STEP), ui.state === "play");
       ui.renderDirty = false;
+      tickJuice(dt);
     } else if (ui.renderDirty) {
       render(G, Math.min(1, acc / STEP), false);
       ui.renderDirty = false;
@@ -7225,6 +7763,9 @@ body.touch .qbtn kbd, body.touch #btnMutReroll kbd { display: none; }
       dropPickup,
       applyRecalc,
       buildInfo,
+      triggerOD,
+      odPath,
+      OVERDRIVES,
       startGame,
       pauseGame,
       resumeGame,

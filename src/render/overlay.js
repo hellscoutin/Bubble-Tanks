@@ -6,6 +6,7 @@ import { view, cam } from '../core/view.js';
 import { input, opt, STICK_R } from '../core/input.js';
 import { clamp } from '../core/math.js';
 import { bossFrac } from '../sim/bosses.js';
+import { ENEMY } from '../sim/enemies/registry.js';
 
 function drawStick(st, hintX, col) {
   const ctx = gfx.ctx, hy = view.H - 110 - view.SAFE.b;
@@ -41,6 +42,35 @@ export function drawOverlay(G, playing) {
     }
     ctx.globalAlpha = 1;
   }
+
+  // telegraphed attacks winding up off-screen: a pulsing "!" at the edge, toward the threat
+  const pulseA = 0.6 + 0.4 * Math.sin(G.time * 16);
+  for (let i = 0; i < G.enemies.length; i++) {
+    const e = G.enemies[i], T = ENEMY[e.type];
+    if (!T.warn || e.dead || !T.warn(e)) continue;
+    const sx = (e.x - cam.x) * VS + W / 2, sy = (e.y - cam.y) * VS + H / 2;
+    if (sx > -e.r && sx < W + e.r && sy > -e.r && sy < H + e.r) continue;
+    const m = 34, px = clamp(sx, m + S.l, W - m - S.r), py = clamp(sy, Math.max(m + S.t, view.hudBottom + 22), H - m - S.b);
+    ctx.globalAlpha = 0.9 * pulseA; ctx.fillStyle = '#ff3b4f'; circle(px, py, 13); ctx.fill();
+    ctx.globalAlpha = 1; ctx.strokeStyle = '#ffe0e4'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '900 16px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('!', px, py + 1);
+  }
+  ctx.globalAlpha = 1;
+
+  // damage direction: red arcs around the screen centre, pointing where recent hits came from
+  if (G.hurtArcs.length) {
+    const R = Math.min(W, H) * 0.42;
+    ctx.lineCap = 'round';
+    for (const h of G.hurtArcs) {
+      ctx.globalAlpha = 0.85 * (h.t / h.max); ctx.strokeStyle = '#ff4a5e'; ctx.lineWidth = 6 + 8 * h.k;
+      ctx.beginPath(); ctx.arc(W / 2, H / 2, R, h.a - 0.34, h.a + 0.34); ctx.stroke();
+    }
+    ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
+  }
+
+  // Time Slow: a cool tint while the enemy side of the world runs slow
+  if (G.warp < 1) { ctx.globalAlpha = 0.12; ctx.fillStyle = '#6cc7ff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
 
   // damage vignette / flash
   const low = p.hp / p.s.maxHp < 0.3 && !G.dead ? 0.16 + 0.1 * Math.sin(G.time * 6) : 0;

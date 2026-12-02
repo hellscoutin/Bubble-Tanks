@@ -67,6 +67,7 @@ defineEnemy({
     }
   },
   lunging(e) { return e.st === 'charge'; },
+  warn(e) { return e.st === 'chargeT' || e.st === 'ringT'; },
   telegraph(e) {
     if (e.st === 'chargeT') drawLane(e, 420);
     else if (e.st === 'ringT') {

@@ -16,15 +16,42 @@ export const SECTOR_BOSSES = ['guardian', 'hydra', 'lighthouse', 'maelstrom'];
 export const MINI_BOSSES = [{ type: 'broodMother', n: 1 }, { type: 'twinLancer', n: 2 }, { type: 'bruiserKing', n: 1 }];
 export function sectorBoss(sector) { return SECTOR_BOSSES[(sector - 1) % SECTOR_BOSSES.length]; }
 
+// Within each sector: build-up, steady, mini-boss, peak, guardian. budget scales the wave's size, interval
+// the time between spawns (the mini-boss and guardian waves keep their own budget cuts).
+export const SECTOR_CURVE = [
+  { name: 'build-up', budget: 0.85, interval: 1.15 },
+  { name: 'steady', budget: 1, interval: 1 },
+  { name: 'mini-boss', budget: 1, interval: 1 },
+  { name: 'peak', budget: 1.15, interval: 0.85 },
+  { name: 'guardian', budget: 1, interval: 1 }
+];
+function pickForm(w) {
+  if (w < 3) return 'stream';
+  const r = rnd();
+  return r < 0.3 ? 'encircle' : r < 0.6 ? 'pincer' : 'stream';
+}
+// Adaptive pacing, kept subtle (0.85..1.15): a player finishing waves healthy and fast gets slightly bigger,
+// quicker waves; one finishing them hurt gets slightly smaller, slower ones.
+export function directorUpdate(clearT) {
+  const p = G.player, hpF = p.hp / p.s.maxHp, expected = 6 + G.waveTotal * 1.2;
+  let target = 1;
+  if (hpF < 0.4) target = 0.88;
+  else if (hpF > 0.8 && clearT < expected * 0.8) target = 1.12;
+  else if (hpF > 0.6) target = 1.03;
+  G.dirK = Math.max(0.85, Math.min(1.15, G.dirK + (target - G.dirK) * 0.5));
+}
+
 export function startWave(w) {
   G.wave = w;
   G.sector = sectorOf(w);
   G.queue = [];
   for (let i = 0; i < G.pickups.length; i++) G.pickups[i].vac = false; // the clear-up pull ends with the break
   const isBoss = (w % 5 === 0), mini = w % 5 === 3 ? MINI_BOSSES[(G.sector - 1) % MINI_BOSSES.length] : null;
-  let budget = 4 + w * 3.4 + G.sector * 1.5;
+  const pos = (w - 1) % 5, curve = SECTOR_CURVE[pos];
+  let budget = (4 + w * 3.4 + G.sector * 1.5) * curve.budget * G.dirK;
   if (isBoss) budget *= 0.55;
   else if (mini) budget *= 0.7;
+  G.spawnMul = curve.interval / G.dirK;
   const pool = [];
   let tw = 0;
   for (const u of UNLOCK) if (u.wave <= w) { pool.push(u); tw += u.w; }
@@ -36,7 +63,10 @@ export function startWave(w) {
     if (cost > budget) { pick = pool[0]; cost = 1; }
     if (pick.type === 'swarmer') {
       const n = Math.min(Math.floor(budget), randi(3, 5));
-      G.queue.push({ type: 'swarmer', n }); budget -= n; total += n;
+      G.queue.push({ type: 'swarmer', n, form: pickForm(w) }); budget -= n; total += n;
+    } else if (w >= 6 && budget >= cost * 3 && rnd() < 0.2) {
+      // a squad of three arriving together from both sides or all around
+      G.queue.push({ type: pick.type, n: 3, form: rnd() < 0.5 ? 'pincer' : 'encircle' }); budget -= cost * 3; total += 3;
     } else {
       G.queue.push({ type: pick.type, n: 1 }); budget -= cost; total += 1;
     }
@@ -59,15 +89,26 @@ export function startWave(w) {
 }
 
 // Spawns arrive just outside the view, in a small fan, from a random direction.
+// Formations: a stream arrives as a tight fan from one direction, a pincer splits between two opposite sides,
+// an encirclement spreads evenly around the player.
+export function formationAngles(item, a) {
+  const out = [], n = item.n;
+  for (let i = 0; i < n; i++) {
+    if (item.form === 'encircle') out.push(a + i * TAU / n);
+    else if (item.form === 'pincer') { const side = i % 2, k = Math.floor(i / 2), m = Math.ceil((n - side) / 2); out.push(a + side * Math.PI + (k - (m - 1) / 2) * 0.12); }
+    else out.push(a + (i - (n - 1) / 2) * (item.boss ? 0.4 : 0.1));
+  }
+  return out;
+}
 function spawnFromQueue() {
   const item = G.queue.shift();
   if (!item) return;
   const p = G.player;
   const viewR = Math.hypot(view.W, view.H) / 2 / view.VS + 70;
-  const a = rand(0, TAU);
+  const angles = formationAngles(item, rand(0, TAU));
   const eliteChance = G.wave >= 4 ? Math.min(0.22, 0.03 * (G.wave - 3)) : 0;
   for (let i = 0; i < item.n; i++) {
-    const aa = a + (i - (item.n - 1) / 2) * (item.boss ? 0.4 : 0.1), dd = viewR + rand(0, 60) + (item.boss ? 60 : 0);
+    const aa = angles[i], dd = viewR + rand(0, 60) + (item.boss ? 60 : 0);
     const elite = !item.boss && item.type !== 'swarmer' && rnd() < eliteChance;
     spawnEnemy(item.type, p.x + Math.cos(aa) * dd, p.y + Math.sin(aa) * dd, elite);
   }
@@ -85,12 +126,15 @@ export function updateWave(dt) {
     const cap = Math.min(90, 26 + G.wave * 3);
     if (G.spawnT <= 0 && G.enemies.length < cap) {
       spawnFromQueue();
-      G.spawnT = Math.max(0.28, 1.25 - G.wave * 0.055) * rand(0.8, 1.2);
+      // sector curve and director set the pace; a badly hurt player gets a little breathing room
+      const hurt = G.player.hp < G.player.s.maxHp * 0.25 ? 1.25 : 1;
+      G.spawnT = Math.max(0.28, 1.25 - G.wave * 0.055) * rand(0.8, 1.2) * G.spawnMul * hurt;
     }
     if (G.enemies.length === 0 && G.spawnT > 0.5) G.spawnT = 0.5; // never leave the arena empty for long
   } else if (G.enemies.length === 0) {
     G.waveState = 'inter';
-    G.interT = 2.6;
+    G.interT = G.wave % 5 === 0 ? 4 : 2.6;   // a longer breather after a guardian
+    directorUpdate(G.time - G.waveStart);
     const p = G.player, s = p.s, info = { sub: '+' + (50 * G.wave) + ' score · hull patched' };
     G.score += 50 * G.wave;
     heal(s.maxHp * (0.12 + s.waveHeal));

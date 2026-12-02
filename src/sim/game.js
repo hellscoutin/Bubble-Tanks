@@ -27,7 +27,8 @@ import { compact } from '../core/pool.js';
 import { seedRng, newSeed } from '../core/rng.js';
 import { emit } from '../core/events.js';
 import { lerp, crand } from '../core/math.js';
-import { input } from '../core/input.js';
+import { input, opt } from '../core/input.js';
+import { updateOD } from './overdrive.js';
 import { cam, screenToWorldX, screenToWorldY } from '../core/view.js';
 import { chassisById } from '../data/chassis.js';
 
@@ -44,6 +45,7 @@ export function newGame(chassisId, seed) {
   setGame({
     seed: s, time: 0, wave: 0, sector: 1, waveState: 'inter', interT: 1.2, queue: [], spawnT: 0, waveTotal: 1, waveStart: 0,
     enemies: [], bullets: [], ebullets: [], pickups: [], parts: [], texts: [], allies: [], hazards: [], lure: null,
+    warp: 1, tokens: 0, slotSeq: 0, dirK: 1, spawnMul: 1, trauma: 0, kickX: 0, kickY: 0, hurtArcs: [],
     ehazards: [], shards: [], bosses: [], bossTitle: '', bossMax: 0, bossPhase: 0, bossGuardian: false,
     score: 0, kills: 0, shake: 0, shx: 0, shy: 0, flash: 0, banner: null,
     hitStop: 0, hitStopCd: 0, hitStopLast: 0, slowT: 0,
@@ -74,15 +76,17 @@ export function step(dt) {
   cam.px = cam.x; cam.py = cam.y;
   rebuildGrid();
 
-  if (!G.dead) updatePlayer(dt);
+  if (!G.dead) { updateOD(dt); updatePlayer(dt); }
   updateWave(dt);
   updateAllies(dt);
-  updateEnemies(dt);   // rebuilds the grid after moving, for everything below
+  // Time Slow (Overdrive) runs the enemy side of the world slower
+  const ew = dt * G.warp;
+  updateEnemies(ew);   // rebuilds the grid after moving, for everything below
   updateBossPhase();
-  updateEHazards(dt);
+  updateEHazards(ew);
   updateHazards(dt);
   updateBullets(dt);
-  updateEBullets(dt);
+  updateEBullets(ew);
   updatePickups(dt);
   updateParts(dt);
 
@@ -102,9 +106,15 @@ export function step(dt) {
   const p = G.player, look = input.last === 'mouse' ? 0.1 : 0;
   const tx = p.x + (screenToWorldX(input.mouseX) - p.x) * look, ty = p.y + (screenToWorldY(input.mouseY) - p.y) * look;
   cam.x = lerp(cam.x, tx, Math.min(1, 6 * dt)); cam.y = lerp(cam.y, ty, Math.min(1, 6 * dt));
-  G.shake = Math.max(0, G.shake - (18 * G.shake + 6) * dt * 0.35);
-  // the offset is rolled here, not in render, so a paused frame holds still
-  if (G.shake > 0.1) { G.shx = crand(-1, 1) * G.shake; G.shy = crand(-1, 1) * G.shake; } else G.shx = G.shy = 0;
+  // trauma-based shake: offset grows with trauma squared, follows smooth noise, and adds a sprung directional
+  // kick; scaled by the player's shake setting. Rolled here, not in render, so a paused frame holds still.
+  G.trauma = Math.max(0, G.trauma - 1.4 * dt);
+  const amp = 22 * opt.shakeK * G.trauma * G.trauma, t = G.time;
+  G.kickX *= Math.max(0, 1 - 14 * dt); G.kickY *= Math.max(0, 1 - 14 * dt);
+  G.shx = amp * (Math.sin(t * 37.1) + Math.sin(t * 23.7 + 1.3)) * 0.5 + G.kickX * opt.shakeK;
+  G.shy = amp * (Math.sin(t * 31.3 + 2.1) + Math.sin(t * 19.9 + 0.4)) * 0.5 + G.kickY * opt.shakeK;
+  G.shake = G.trauma * 18;   // kept for code that reads the old scale
+  for (let i = G.hurtArcs.length - 1; i >= 0; i--) { G.hurtArcs[i].t -= dt; if (G.hurtArcs[i].t <= 0) G.hurtArcs.splice(i, 1); }
   G.flash = Math.max(0, G.flash - dt);
   if (G.banner) { G.banner.t += dt; if (G.banner.t > G.banner.dur) G.banner = null; }
 
