@@ -59,7 +59,7 @@ export function startWave(w) {
   for (let i = 0; i < G.pickups.length; i++) G.pickups[i].vac = false; // the clear-up pull ends with the break
   const isBoss = (w % 5 === 0), mini = w % 5 === 3 ? MINI_BOSSES[(G.sector - 1) % MINI_BOSSES.length] : null;
   const pos = (w - 1) % 5, curve = SECTOR_CURVE[pos];
-  let budget = (4 + w * 3.4 + G.sector * 1.5) * curve.budget * G.dirK;
+  let budget = (4 + w * 3.4 + G.sector * 1.5) * curve.budget * G.dirK * G.diff.budget;
   if (isBoss) budget *= 0.55;
   else if (mini) budget *= 0.7;
   G.spawnMul = curve.interval / G.dirK;
@@ -149,15 +149,15 @@ export function updateWave(dt) {
       spawnFromQueue();
       // sector curve and director set the pace; a badly hurt player gets a little breathing room
       const hurt = G.player.hp < G.player.s.maxHp * 0.25 ? 1.25 : 1;
-      G.spawnT = Math.max(0.28, 1.25 - G.wave * 0.055) * rand(0.8, 1.2) * G.spawnMul * hurt;
+      G.spawnT = Math.max(0.28, 1.25 - G.wave * 0.055) * rand(0.8, 1.2) * G.spawnMul * hurt * G.diff.spawn;
     }
     if (G.enemies.length === 0 && G.spawnT > 0.5) G.spawnT = 0.5; // never leave the arena empty for long
   } else if (G.enemies.length === 0) {
     G.waveState = 'inter';
     G.interT = G.wave % 5 === 0 ? 4 : 2.6;   // a longer breather after a guardian
     directorUpdate(G.time - G.waveStart);
-    const p = G.player, s = p.s, info = { sub: '+' + (50 * G.wave) + ' score · hull patched' };
-    G.score += 50 * G.wave;
+    const bonus = Math.round(50 * G.wave * G.diff.score), p = G.player, s = p.s, info = { sub: '+' + bonus + ' score · hull patched' };
+    G.score += bonus;
     heal(s.maxHp * (0.12 + s.waveHeal));
     const hs = active.onWaveClear;
     for (let i = 0; i < hs.length; i++) hs[i].onWaveClear(info);

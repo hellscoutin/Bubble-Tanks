@@ -6,6 +6,8 @@
 //   node test/smoke.mjs            all chassis, 20 waves
 //   node test/smoke.mjs --waves 8  shorter run
 //   node test/smoke.mjs --seed-base 5000   other seeds (default 1000: chassis i uses seed 1000 + i)
+//   node test/smoke.mjs --diff veteran     the chassis runs on another difficulty (chill, standard, veteran);
+//                                          the determinism check always runs on Standard
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { newGame, step } from '../src/sim/game.js';
 import { chooseSectorMod } from '../src/sim/waves.js';
@@ -21,11 +23,15 @@ import { attachJuice } from '../src/fx/juice.js';
 import { CHASSIS } from '../src/data/chassis.js';
 import { PATHS } from '../src/data/paths.js';
 import { STEP, ARENA_R } from '../src/data/constants.js';
+import { difficultyRecord, PRESETS } from '../src/data/difficulty.js';
 
 const argWaves = process.argv.indexOf('--waves');
 const WAVES = argWaves > 0 ? parseInt(process.argv[argWaves + 1], 10) : 20;
 const argSeed = process.argv.indexOf('--seed-base');
 const SEED_BASE = argSeed > 0 ? parseInt(process.argv[argSeed + 1], 10) : 1000;
+const argDiff = process.argv.indexOf('--diff');
+const DIFF_ID = argDiff > 0 ? process.argv[argDiff + 1] : 'standard';
+if (!PRESETS[DIFF_ID]) { console.error('unknown --diff ' + DIFF_ID + ' (chill, standard, veteran)'); process.exit(2); }
 const MAX_SIM_S = 60 * 60;          // per chassis, simulated
 const STALL_S = 240;                // a wave still running after this long means something is stuck
 const LIMITS = { enemies: 250, bullets: 640, ebullets: 261, parts: 600, texts: 71, pickups: 400, hazards: 110, allies: 12 };
@@ -149,7 +155,7 @@ function run(chassis, seed, opts) {
 
   resetInput();
   opt.touchUI = true; opt.auto = true; input.last = 'touch';
-  newGame(chassis.id, seed);
+  newGame(chassis.id, seed, { diff: difficultyRecord(opts.diff || 'standard') });
   const maxSteps = Math.round((opts.maxSim || MAX_SIM_S) / STEP);
   const peak = {};
   for (const k in LIMITS) peak[k] = 0;
@@ -221,13 +227,14 @@ const scenOk = [
 ].every(Boolean);
 
 // ---- all chassis ----
-const report = { waves: WAVES, chassis: [] };
+const report = { waves: WAVES, difficulty: DIFF_ID, chassis: [] };
 let failed = !detOk || !scenOk;
+if (DIFF_ID !== 'standard') console.log(`\ndifficulty: ${DIFF_ID}`);
 console.log(`\nchassis    waves  level  downs  first-down  sim-min  peak shots/parts/enemies  build`);
 for (let i = 0; i < CHASSIS.length; i++) {
   const ch = CHASSIS[i];
   let r;
-  try { r = run(ch, SEED_BASE + i, { juice: true, waves: WAVES }); }
+  try { r = run(ch, SEED_BASE + i, { juice: true, waves: WAVES, diff: DIFF_ID }); }
   catch (e) { console.log(`${ch.id.padEnd(10)} FAIL: ${e.stack}`); failed = true; continue; }
   const reached = r.wave >= WAVES && r.waves.length >= WAVES && r.waves[WAVES - 1].clear > 0;
   if (!reached) failed = true;
@@ -248,6 +255,8 @@ for (let w = 1; w <= WAVES; w++) {
   console.log(`${String(w).padStart(4)}  ${(clear / n).toFixed(1).padStart(7)}  ${(ttk / n).toFixed(2).padStart(10)}  ${(kills / n).toFixed(0).padStart(5)}  ${(dmg / n).toFixed(0).padStart(9)}`);
 }
 mkdirSync('test/out', { recursive: true });
-writeFileSync('test/out/smoke-report.json', JSON.stringify(report, null, 1));
-console.log(`\nsmoke: ${failed ? 'FAIL' : 'OK'} in ${((Date.now() - t0) / 1000).toFixed(1)} s (report: test/out/smoke-report.json)`);
+const reportFile = 'test/out/smoke-report' + (DIFF_ID === 'standard' ? '' : '-' + DIFF_ID) + '.json';
+writeFileSync(reportFile, JSON.stringify(report, null, 1));
+const downs = report.chassis.reduce((a, c) => a + c.downs, 0);
+console.log(`\nsmoke${DIFF_ID === 'standard' ? '' : ' (' + DIFF_ID + ')'}: ${failed ? 'FAIL' : 'OK'} in ${((Date.now() - t0) / 1000).toFixed(1)} s, ${downs} bot downs in all (report: ${reportFile})`);
 process.exit(failed ? 1 : 0);

@@ -1,6 +1,6 @@
 // Service worker: precaches the game so it installs and plays offline. build.mjs stamps __VERSION__ with a hash
 // of the built page, so every new build gets a fresh cache and old caches are dropped on activation.
-const VERSION = 'fca38c204635';
+const VERSION = 'a7b6fe998eb7';
 const CACHE = 'fizz-frontier-' + VERSION;
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png'];
 

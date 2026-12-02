@@ -68,8 +68,8 @@ export function spawnEnemy(type, x, y, elite, opts) {
   };
   if (e.elite) { e.r *= 1.35; e.hp *= 3; e.touch *= 1.4; e.xp *= 3; e.mass *= 1.8; }
   if (d.init) d.init(e, sc);
-  e.hp *= G.player.s.enemyHp * G.mod.hp;
-  e.spd *= G.mod.spd;
+  e.hp *= G.player.s.enemyHp * G.mod.hp * (d.boss ? G.diff.bossHp : G.diff.enemyHp);
+  e.spd *= G.mod.spd * G.diff.enemySpd;
   e.maxHp = e.hp;
   if (opts) {
     if (opts.hpScale) { e.hp *= opts.hpScale; e.maxHp = e.hp; }

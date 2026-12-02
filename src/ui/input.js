@@ -38,6 +38,9 @@ export function toggleAuto() { setSetting('autoFire', opt.auto ? 'off' : 'on'); 
 
 function onKey(e, down) {
   const c = e.code;
+  // a focused Settings slider takes the arrow keys itself
+  const t = e.target;
+  if (t && t.tagName === 'INPUT' && t.type === 'range' && (c === 'ArrowLeft' || c === 'ArrowRight' || c === 'ArrowUp' || c === 'ArrowDown' || c === 'Home' || c === 'End')) return;
   if (c === 'ArrowUp' || c === 'ArrowDown' || c === 'ArrowLeft' || c === 'ArrowRight' || c === 'Space' || c === 'Tab') e.preventDefault();
   if (!down) { input.keys[c] = false; return; }
   if (e.repeat) return;

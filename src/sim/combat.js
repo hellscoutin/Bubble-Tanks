@@ -97,7 +97,7 @@ export function killEnemy(e) {
   e.dead = true;
   const p = G.player, s = p.s;
   G.kills++;
-  G.score += Math.round(e.xp * 10 * G.mod.score);
+  G.score += Math.round(e.xp * 10 * G.mod.score * G.diff.score);
   emit('enemyKilled', e);
   const xp = e.xp * (e.elite ? 1 + 0.5 * p.up.bounty : 1);
   const orbs = clamp(Math.ceil(xp / 3), 1, 6);
@@ -176,7 +176,7 @@ export function chainArc(from, dmg, n) {
 export function hurtPlayer(dmg, sx, sy) {
   const p = G.player, s = p.s;
   if (G.dead || p.invuln > 0 || p.mercy > 0) return false;
-  dmg *= s.dmgTaken * guardK(p) * G.mod.taken;
+  dmg *= s.dmgTaken * guardK(p) * G.mod.taken * G.diff.enemyDmg;
   p.shieldDelay = 3.2;
   p.mercy = MERCY; // brief grace so a pack touching at once lands one hit, not fifteen
   const taken = dmg;
@@ -198,7 +198,7 @@ export function hurtPlayer(dmg, sx, sy) {
 export function gainXp(v, raw) {
   const p = G.player;
   let leveled = false;
-  p.xp += raw ? v : v * p.s.xpMult * G.mod.xp * (odActive(p, 'salv') ? 2 : 1);
+  p.xp += raw ? v : v * p.s.xpMult * G.mod.xp * G.diff.xp * (odActive(p, 'salv') ? 2 : 1);
   while (p.xp >= p.xpNext) {
     p.xp -= p.xpNext; p.level++; p.points++;
     p.xpNext = 8 + p.level * 5;
