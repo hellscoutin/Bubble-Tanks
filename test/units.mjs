@@ -3,7 +3,7 @@ import { Grid } from '../src/core/grid.js';
 import { Pool, compact } from '../src/core/pool.js';
 import { seedRng, rnd, rngState } from '../src/core/rng.js';
 import { segDist2, SEG } from '../src/core/math.js';
-import { defineEffect, refreshEffects, active } from '../src/sim/hooks.js';
+import { defineEffect, refreshEffects } from '../src/sim/hooks.js';
 
 let fails = 0;
 function check(name, ok, detail) { if (!ok) { fails++; console.log('FAIL ' + name + (detail ? ' - ' + detail : '')); } }
@@ -63,14 +63,15 @@ function check(name, ok, detail) { if (!ok) { fails++; console.log('FAIL ' + nam
   check('segment closest point clamps to the end', Math.abs(segDist2(0, 0, 10, 0, 20, 0) - 100) < 1e-9 && SEG.t === 1);
 }
 
-// hooks: only effects whose predicate holds are active
+// hooks: only effects whose predicate holds are active, per player
 {
   defineEffect({ id: 'unit-a', when: s => s.flagA, onTick() {} });
   defineEffect({ id: 'unit-b', onKill() {} });
-  refreshEffects({ flagA: false });
-  check('inactive effect is skipped', !active.onTick.some(e => e.id === 'unit-a') && active.onKill.some(e => e.id === 'unit-b'));
-  refreshEffects({ flagA: true });
-  check('active effect is listed', active.onTick.some(e => e.id === 'unit-a'));
+  const p = { s: { flagA: false } }, q = { s: { flagA: true } };
+  refreshEffects(p); refreshEffects(q);
+  check('inactive effect is skipped', !p.active.onTick.some(e => e.id === 'unit-a') && p.active.onKill.some(e => e.id === 'unit-b'));
+  check('active effect is listed', q.active.onTick.some(e => e.id === 'unit-a'));
+  check('each player has their own active lists', p.active.onTick !== q.active.onTick && !p.active.onTick.some(e => e.id === 'unit-a'));
   let threw = false;
   try { defineEffect({ id: 'bad', onTypo() {} }); } catch (e) { threw = true; }
   check('unknown hook names are rejected', threw);

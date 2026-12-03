@@ -68,10 +68,10 @@ function spendPoints(p, br) {
 }
 function menuDue(br) {
   const p = G.player;
-  if (G.pendingMut > 0) {
+  if (p.pendingMut > 0) {
     const offer = offerMutations(p);
     if (offer.length) takeMutation(p, offer[Math.floor(br() * offer.length)].id); else p.points++;
-    G.pendingMut--;
+    p.pendingMut--;
     G.build = buildInfo(p);
     G.menuT = 0.25;
     if (p.points > 0) G.upWanted = true;
