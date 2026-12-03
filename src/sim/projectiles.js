@@ -1,6 +1,7 @@
-// Player shots (swept against enemies, hits resolved in path order) and enemy shots.
+// Player shots (swept against enemies, hits resolved in path order; each credits its owner) and enemy shots
+// (tested against every player who is up).
 import { G, grid, GRID_PAD, pushBuf, popBuf } from './state.js';
-import { active } from './hooks.js';
+import { isUp, owner } from './players.js';
 import { nearestEnemy, playerHit, explode, spawnShot, hurtPlayer } from './combat.js';
 import { addPart, burst, emitCount } from './fx.js';
 import { clamp, angDiff, segDist2, SEG } from '../core/math.js';
@@ -10,10 +11,11 @@ import { SHARD_R } from './affixes.js';
 const FAR2 = (ARENA_R + 500) * (ARENA_R + 500);
 
 export function updateBullets(dt) {
-  const bs = G.bullets, s = G.player.s;
+  const bs = G.bullets;
   for (let i = 0; i < bs.length; i++) {
     const b = bs[i];
     if (b.dead) continue;
+    const p = owner(b.owner), s = p.s;
     b.px = b.x; b.py = b.y;
     b.life -= dt;
     if (b.life <= 0) { b.dead = true; continue; }
@@ -56,11 +58,11 @@ export function updateBullets(dt) {
       const e = best, hx = ox + mx * bt, hy = oy + my * bt, sl = Math.hypot(b.vx, b.vy) || 1;
       b.hit.push(e.id);
       burst(hx, hy, '#dff8ff', 3, 110, 2);
-      playerHit(e, b.dmg, b.vx / sl * b.knock, b.vy / sl * b.knock, src);
-      if (b.cluster > 0) explode(hx, hy, s.clusterR, b.dmg * s.clusterF, '#ffb347', e.id);
+      playerHit(e, b.dmg, b.vx / sl * b.knock, b.vy / sl * b.knock, src, p);
+      if (b.cluster > 0) explode(hx, hy, s.clusterR, b.dmg * s.clusterF, '#ffb347', e.id, p);
       if (b.split) {
         const ba = Math.atan2(b.vy, b.vx);
-        for (let q = -1; q <= 1; q += 2) spawnShot('seek', hx, hy, ba + q * 1.1, 300, 4, b.dmg * 0.5, 0, 1.4, '#c79bff', { knock: 30, hit: [e.id] });
+        for (let q = -1; q <= 1; q += 2) spawnShot('seek', hx, hy, ba + q * 1.1, 300, 4, b.dmg * 0.5, 0, 1.4, '#c79bff', { knock: 30, hit: [e.id], owner: b.owner });
         b.split = false;
       }
       if (b.pierce > 0) { b.pierce--; b.dmg *= 0.85; }
@@ -81,7 +83,7 @@ export function updateBullets(dt) {
 }
 
 export function updateEBullets(dt) {
-  const bs = G.ebullets, p = G.player;
+  const bs = G.ebullets, ps = G.players;
   for (let i = 0; i < bs.length; i++) {
     const b = bs[i];
     if (b.dead) continue;
@@ -90,16 +92,21 @@ export function updateEBullets(dt) {
     b.x += b.vx * dt; b.y += b.vy * dt;
     if (b.life <= 0) { b.dead = true; continue; }
     if (G.dead) continue;
-    const dx = p.x - b.x, dy = p.y - b.y, rr = p.r + b.r - 2;
-    if (dx * dx + dy * dy < rr * rr) {
+    for (let q = 0; q < ps.length; q++) {
+      const p = ps[q];
+      if (!isUp(p)) continue;
+      const dx = p.x - b.x, dy = p.y - b.y, rr = p.r + b.r - 2;
+      if (dx * dx + dy * dy >= rr * rr) continue;
       if (p.invuln > 0) continue; // dashing through shots is the reward for good timing
       b.dead = true;
-      const hs = active.onEnemyShot;
+      const hs = p.active.onEnemyShot;
       let handled = false;
-      for (let j = 0; j < hs.length && !handled; j++) handled = hs[j].onEnemyShot(b);
-      if (handled) continue;
-      hurtPlayer(b.dmg, b.x - b.vx, b.y - b.vy);
-      burst(b.x, b.y, '#ff9a8a', 5, 120, 2.4);
+      for (let j = 0; j < hs.length && !handled; j++) handled = hs[j].onEnemyShot(p, b);
+      if (!handled) {
+        hurtPlayer(b.dmg, b.x - b.vx, b.y - b.vy, p);
+        burst(b.x, b.y, '#ff9a8a', 5, 120, 2.4);
+      }
+      break;
     }
   }
 }

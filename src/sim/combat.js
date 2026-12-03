@@ -1,8 +1,9 @@
 // Damage, death, loot and the shared spawn helpers for shots, enemy shots and hazards. Every source of damage
-// to enemies goes through playerHit() so crits, statuses and mutations apply uniformly; every source of damage
-// to the player goes through hurtPlayer().
+// to enemies goes through playerHit() so crits, statuses and mutations apply uniformly, with the player who
+// owns the source (their damage bonus, effects, kill credit and Overdrive charge); every source of damage to a
+// player goes through hurtPlayer(). The player arguments are optional and mean player 0 when left out.
 import { G, grid, GRID_PAD, pushBuf, popBuf, shotPool, ebPool } from './state.js';
-import { active } from './hooks.js';
+import { isUp, owner, downPlayer, teamXpNext } from './players.js';
 import { ENEMY } from './enemies/registry.js';
 import { spawnEnemy } from './enemies/update.js';
 import { affixDeath } from './affixes.js';
@@ -14,7 +15,7 @@ import { emit } from '../core/events.js';
 import { burst, ring, addBolt, addText, shake, sound } from './fx.js';
 import { MERCY, PICKUP_FOLD, SHOT_CAP_PRIMARY, SHOT_CAP_SECONDARY, EBULLET_CAP, HAZARD_CAP } from '../data/constants.js';
 
-export function heal(v) { const p = G.player; p.hp = Math.min(p.s.maxHp, p.hp + v); }
+export function heal(v, p) { p = p || G.players[0]; if (!isUp(p)) return; p.hp = Math.min(p.s.maxHp, p.hp + v); }
 
 /* ---------- queries ---------- */
 export function nearestEnemy(x, y, maxD, exclude) {
@@ -51,9 +52,10 @@ function absorb(e, dmg) {
   if (e.shield <= 0) { e.shield = 0; emit('enemyShieldBreak', e); }
   return dmg - a;
 }
-export function damageEnemy(e, dmg, kx, ky, crit) {
+export function damageEnemy(e, dmg, kx, ky, crit, p) {
   if (e.dead) return;
   e.lastHit = G.time;
+  if (p) e.lastBy = p.i;
   const left = absorb(e, dmg);
   e.hp -= left;
   e.flash = 0.09;
@@ -65,37 +67,43 @@ export function damageEnemy(e, dmg, kx, ky, crit) {
   if (kl > 1) e.sqA = Math.atan2(ky, kx);
   e.sqT0 = G.time;
   emit('enemyHit', e, dmg, crit, left < dmg);
-  if (e.hp <= 0) killEnemy(e); else sound('hit', 0, e.x);
+  if (e.hp <= 0) killEnemy(e, p); else sound('hit', 0, e.x);
 }
-export function dotEnemy(e, amt) {
+export function dotEnemy(e, amt, p) {
   if (e.dead) return;
   e.lastHit = G.time;
+  if (p) e.lastBy = p.i;
   amt = absorb(e, amt);
   e.hp -= amt; e.dotAcc += amt;
   if (e.dotAcc >= 4 || (e.hp <= 0 && e.dotAcc >= 1)) { addText(e.x, e.y - e.r - 4, String(Math.round(e.dotAcc)), '#b6ff8a', 11); e.dotAcc = 0; }
-  if (e.hp <= 0) killEnemy(e);
+  if (e.hp <= 0) killEnemy(e, p);
 }
 // src: main | seek | ally (these proc on-hit statuses), arc | aoe | orbit | ram | misc, or dot
-export function playerHit(e, dmg, kx, ky, src) {
+// p: the player the hit belongs to
+export function playerHit(e, dmg, kx, ky, src, p) {
   if (e.dead) return;
-  const p = G.player, s = p.s;
+  p = p || G.players[0];
+  const s = p.s;
   dmg *= p.dynD * G.mod.dealt;
-  const mods = active.onHitMod;
-  for (let i = 0; i < mods.length; i++) dmg = mods[i].onHitMod(e, dmg, src);
-  if (src === 'dot') { dotEnemy(e, dmg); return; }
+  const mods = p.active.onHitMod;
+  for (let i = 0; i < mods.length; i++) dmg = mods[i].onHitMod(p, e, dmg, src);
+  if (src === 'dot') { dotEnemy(e, dmg, p); return; }
   let crit = false;
   if (rnd() < s.critChance) { dmg *= s.critMult; crit = true; }
-  damageEnemy(e, dmg, kx, ky, crit);
+  damageEnemy(e, dmg, kx, ky, crit, p);
   const proc = src === 'main' || src === 'seek' || src === 'ally';
-  const hs = active.onHit;
-  for (let i = 0; i < hs.length; i++) hs[i].onHit(e, dmg, src, proc);
+  const hs = p.active.onHit;
+  for (let i = 0; i < hs.length; i++) hs[i].onHit(p, e, dmg, src, proc);
 }
 
 /* ---------- death and loot ---------- */
-export function killEnemy(e) {
+// p: who popped it (omitted: whoever hit it last). The score and the XP orbs are the team's; the pop's
+// on-kill effects, Bounty Hunter, Lucky Find and Overdrive charge are the popper's.
+export function killEnemy(e, p) {
   if (e.dead) return;
   e.dead = true;
-  const p = G.player, s = p.s;
+  p = p || owner(e.lastBy);
+  const s = p.s;
   G.kills++;
   G.score += Math.round(e.xp * 10 * G.mod.score * G.diff.score);
   emit('enemyKilled', e);
@@ -107,9 +115,18 @@ export function killEnemy(e) {
   }
   if (e.type !== 'mite' && ((e.elite && G.mod.eliteHeal) || rnd() < (e.elite ? 0.4 : 0.05 + 0.04 * s.lucky))) dropPickup('heal', e.x, e.y, 14, rand(-40, 40), rand(-40, 40));
   if (s.lucky && (e.guardian || rnd() < s.lucky * 0.01 * (e.elite ? 5 : 1))) dropPickup('prism', e.x, e.y, 0, rand(-60, 60), rand(-60, 60));
-  chargeOD(e);
-  const ks = active.onKill;
-  for (let i = 0; i < ks.length; i++) ks[i].onKill(e);
+  chargeOD(e, p);
+  const ks = p.active.onKill;
+  for (let i = 0; i < ks.length; i++) ks[i].onKill(p, e);
+  const ps = G.players;
+  if (ps.length > 1) {
+    for (let j = 0; j < ps.length; j++) {
+      const q = ps[j];
+      if (q === p) continue;
+      const as = q.active.onAnyKill;
+      for (let i = 0; i < as.length; i++) as[i].onAnyKill(q, e);
+    }
+  }
   const T = ENEMY[e.type];
   if (T.onDeath) T.onDeath(e);
   if (e.affixes !== null) affixDeath(e, spawnEnemy);
@@ -125,7 +142,7 @@ export function dropPickup(kind, x, y, val, vx, vy) {
 }
 
 /* ---------- area damage ---------- */
-export function explode(x, y, r, dmg, color, skipId) {
+export function explode(x, y, r, dmg, color, skipId, p) {
   ring(x, y, r, color || '#ffb347', 0.28);
   burst(x, y, color || '#ffd28a', 6, 170, 2.6);
   sound('boom', 0, x);
@@ -134,11 +151,11 @@ export function explode(x, y, r, dmg, color, skipId) {
     const e = c[i];
     if (e.dead || e.id === skipId) continue;
     const dx = e.x - x, dy = e.y - y, d = Math.hypot(dx, dy);
-    if (d < r + e.r) { const k = 90 / (d || 1); playerHit(e, dmg, dx * k, dy * k, 'aoe'); }
+    if (d < r + e.r) { const k = 90 / (d || 1); playerHit(e, dmg, dx * k, dy * k, 'aoe', p); }
   }
   popBuf();
 }
-export function pulse(x, y, r, dmg, color) {
+export function pulse(x, y, r, dmg, color, p) {
   ring(x, y, r, color, 0.4); ring(x, y, r * 0.7, '#ffffff', 0.3);
   shake(5);
   sound('nova');
@@ -147,7 +164,7 @@ export function pulse(x, y, r, dmg, color) {
     const e = c[i];
     if (e.dead) continue;
     const dx = e.x - x, dy = e.y - y, d = Math.hypot(dx, dy) || 1;
-    if (d < r + e.r) playerHit(e, dmg, dx / d * 320, dy / d * 320, 'aoe');
+    if (d < r + e.r) playerHit(e, dmg, dx / d * 320, dy / d * 320, 'aoe', p);
   }
   popBuf();
   const bs = G.ebullets;
@@ -156,7 +173,7 @@ export function pulse(x, y, r, dmg, color) {
     if (!b.dead && !b.heavy && Math.hypot(b.x - x, b.y - y) < r) { b.dead = true; burst(b.x, b.y, '#ffb0a0', 3, 80, 2); }
   }
 }
-export function chainArc(from, dmg, n) {
+export function chainArc(from, dmg, n, p) {
   const hit = [from.id];
   let cx = from.x, cy = from.y;
   for (let k = 0; k < n; k++) {
@@ -165,17 +182,19 @@ export function chainArc(from, dmg, n) {
     hit.push(t.id);
     addBolt(cx, cy, t.x, t.y, '#fff06a', 0.18);
     const tx = t.x, ty = t.y;
-    playerHit(t, dmg, 0, 0, 'arc');
+    playerHit(t, dmg, 0, 0, 'arc', p);
     cx = tx; cy = ty;
   }
   if (hit.length > 1) sound('zap');
 }
 
-/* ---------- damage to the player ---------- */
-// (sx, sy): where the hit came from, for the damage-direction arc and the squash (optional)
-export function hurtPlayer(dmg, sx, sy) {
-  const p = G.player, s = p.s;
-  if (G.dead || p.invuln > 0 || p.mercy > 0) return false;
+/* ---------- damage to a player ---------- */
+// (sx, sy): where the hit came from, for the damage-direction arc and the squash (optional). Alone, a player
+// at 0 HP ends the run; in co-op they go down (sim/players.js) and the run ends when nobody is up.
+export function hurtPlayer(dmg, sx, sy, p) {
+  p = p || G.players[0];
+  const s = p.s;
+  if (G.dead || !isUp(p) || p.invuln > 0 || p.mercy > 0) return false;
   dmg *= s.dmgTaken * guardK(p) * G.mod.taken * G.diff.enemyDmg;
   p.shieldDelay = 3.2;
   p.mercy = MERCY; // brief grace so a pack touching at once lands one hit, not fifteen
@@ -185,29 +204,35 @@ export function hurtPlayer(dmg, sx, sy) {
   if (dmg > 0) { p.hp -= dmg; p.hurtFlash = 0.3; }
   p.sqK = 0.28; p.sqT0 = G.time; if (sx !== undefined) p.sqA = Math.atan2(p.y - sy, p.x - sx);
   emit('playerHurt', taken, dmg, absorbed, sx, sy);
-  const hs = active.onHurt;
+  const hs = p.active.onHurt;
   for (let i = 0; i < hs.length; i++) hs[i].onHurt(p, dmg, absorbed);
   if (p.hp <= 0) {
-    const ls = active.onLethal;
+    const ls = p.active.onLethal;
     for (let i = 0; i < ls.length; i++) if (ls[i].onLethal(p)) return true;
+    if (G.players.length > 1) { downPlayer(p); return true; }
     p.hp = 0; G.dead = true; G.deadT = 1.15;
     emit('playerDied');
   }
   return true;
 }
-export function gainXp(v, raw) {
-  const p = G.player;
+// XP goes into the team's pool (G.team; alone, that is player 0's own xp / level / xpNext), scaled by the
+// collecting player's XP stat. Each level gives every player an upgrade point (and every fifth, a mutation).
+export function gainXp(v, raw, p) {
+  p = p || G.players[0];
+  const T = G.team, ps = G.players;
   let leveled = false;
-  p.xp += raw ? v : v * p.s.xpMult * G.mod.xp * G.diff.xp * (odActive(p, 'salv') ? 2 : 1);
-  while (p.xp >= p.xpNext) {
-    p.xp -= p.xpNext; p.level++; p.points++;
-    p.xpNext = 8 + p.level * 5;
+  T.xp += raw ? v : v * p.s.xpMult * G.mod.xp * G.diff.xp * (odActive(p, 'salv') ? 2 : 1);
+  while (T.xp >= T.xpNext) {
+    T.xp -= T.xpNext; T.level++;
+    for (let i = 0; i < ps.length; i++) ps[i].points++;
+    T.xpNext = ps.length === 1 ? 8 + T.level * 5 : teamXpNext(T.level);
     leveled = true;
-    if (p.level % 5 === 0) G.pendingMut++;
+    if (T.level % 5 === 0) for (let i = 0; i < ps.length; i++) ps[i].pendingMut++;
   }
+  if (ps.length > 1) for (let i = 0; i < ps.length; i++) { const q = ps[i]; q.xp = T.xp; q.level = T.level; q.xpNext = T.xpNext; }
   if (leveled) {
     emit('levelUp');
-    heal(8);
+    for (let i = 0; i < ps.length; i++) heal(8, ps[i]);
     G.upWanted = true;
     G.menuT = Math.max(G.menuT, 0.35); // open menus shortly after, from the main loop
   }
@@ -220,7 +245,7 @@ export function spawnShot(kind, x, y, a, speed, r, dmg, pierce, life, col, extra
   const b = shotPool.get();
   b.kind = kind; b.x = x; b.y = y; b.px = x; b.py = y; b.vx = Math.cos(a) * speed; b.vy = Math.sin(a) * speed;
   b.r = r; b.dmg = dmg; b.pierce = pierce; b.knock = 50; b.cluster = 0; b.life = life; b.hit.length = 0; b.dead = false;
-  b.target = null; b.bounce = 0; b.surge = false; b.split = false; b.rail = false; b.col = col; b.fxAcc = 0; b.barb = false;
+  b.target = null; b.bounce = 0; b.surge = false; b.split = false; b.rail = false; b.col = col; b.fxAcc = 0; b.barb = false; b.owner = 0;
   if (extra) {
     for (const k in extra) {
       if (k === 'hit') { const h = extra.hit; for (let i = 0; i < h.length; i++) b.hit.push(h[i]); }
@@ -233,7 +258,7 @@ export function spawnShot(kind, x, y, a, speed, r, dmg, pierce, life, col, extra
 // heavy: a Lancer bolt; orbit guards and nova pulses can't pop it (dodge or dash through it instead)
 export function enemyShoot(e, a, speed, dmg, r, heavy) {
   if (G.ebullets.length > EBULLET_CAP) return null;
-  const s = G.player.s;
+  const s = owner(e.tp).s;          // the slowing stat of the player it is shooting at
   speed *= s.ebSpeed;
   const b = ebPool.get();
   b.x = e.x + Math.cos(a) * e.r; b.y = e.y + Math.sin(a) * e.r; b.px = b.x; b.py = b.y;
@@ -242,9 +267,11 @@ export function enemyShoot(e, a, speed, dmg, r, heavy) {
   G.ebullets.push(b);
   return b;
 }
+// h.owner: the index of the player whose hazard it is (0 if not given)
 export function addHazard(h) {
   if (G.hazards.length > HAZARD_CAP && h.kind !== 'lure' && h.kind !== 'shell') return null;
   h.dead = false;
+  if (h.owner === undefined) h.owner = 0;
   G.hazards.push(h);
   return h;
 }

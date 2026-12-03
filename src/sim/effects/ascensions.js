@@ -19,7 +19,7 @@ defineEffect({
     if (f.echo) return;
     const s = p.s, len = s.bspeed * s.blife * 0.8;
     addHazard({ kind: 'wake', x: p.x + f.ca * p.r, y: p.y + f.sa * p.r, x2: p.x + f.ca * len, y2: p.y + f.sa * len, r: 12,
-      dmg: s.dmg * s.barrels * 0.9, life: 1.2, max: 1.2, t: 0 });
+      dmg: s.dmg * s.barrels * 0.9, life: 1.2, max: 1.2, t: 0, owner: p.i });
   }
 });
 
@@ -28,7 +28,7 @@ defineEffect({
   id: 'citadel', when: s => s.citadel,
   onTick(p, dt) {
     p.stillT = Math.hypot(p.vx, p.vy) < 40 ? (p.stillT || 0) + dt : 0;
-    if (p.stillT > 0.5 && !G.dead) heal(p.s.regen * dt);
+    if (p.stillT > 0.5 && !G.dead) heal(p.s.regen * dt, p);
   }
 });
 
@@ -36,7 +36,7 @@ defineEffect({
 defineEffect({
   id: 'blinkStrike', when: s => s.blinkStrike,
   onDash(p) {
-    addHazard({ kind: 'shell', x: p.x, y: p.y, r: 90, dmg: Math.max(p.s.dashDmg, p.s.power * 2) * 0.8, life: 0.45, max: 0.45 });
+    addHazard({ kind: 'shell', x: p.x, y: p.y, r: 90, dmg: Math.max(p.s.dashDmg, p.s.power * 2) * 0.8, life: 0.45, max: 0.45, owner: p.i });
   }
 });
 
@@ -49,5 +49,5 @@ defineEffect({
 // Glacier Heart: frozen enemies take 30% more damage
 defineEffect({
   id: 'glacierHeart', when: s => s.glacier,
-  onHitMod(e, dmg) { return e.frozT > 0 ? dmg * 1.3 : dmg; }
+  onHitMod(p, e, dmg) { return e.frozT > 0 ? dmg * 1.3 : dmg; }
 });

@@ -7,18 +7,17 @@ import { addText } from '../fx.js';
 
 defineEffect({
   id: 'leech', when: s => s.leech > 0,
-  onKill() { if (!G.dead) heal(G.player.s.leech); }
+  onKill(p) { if (!G.dead) heal(p.s.leech, p); }
 });
 
 defineEffect({
   id: 'bounty', when: s => s.bounty > 0,
-  onHitMod(e, dmg) { return (e.elite || e.boss) ? dmg * (1 + G.player.s.bounty) : dmg; }
+  onHitMod(p, e, dmg) { return (e.elite || e.boss) ? dmg * (1 + p.s.bounty) : dmg; }
 });
 
 defineEffect({
   id: 'midas', when: s => s.midas,
-  onWaveClear(info) {
-    const p = G.player;
+  onWaveClear(p, info) {
     p.midasCount++;
     if (p.midasCount % (p.s.goldenAge ? 2 : 3) === 0) { p.points++; info.sub += ' · Midas +1 point'; addText(p.x, p.y - p.r - 24, '+1 POINT', '#ffe27a', 16); }
   }
@@ -26,9 +25,8 @@ defineEffect({
 
 defineEffect({
   id: 'scrapArmor', when: s => s.scrap,
-  onPickup(kind) {
+  onPickup(p, kind) {
     if (kind !== 'xp') return;
-    const p = G.player;
     p.shield = Math.min(p.s.maxShield, p.shield + (p.s.reclaimer ? 3 : 1.5));
   }
 });

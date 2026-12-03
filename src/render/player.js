@@ -4,9 +4,23 @@ import { gfx, circle, orb } from './gfx.js';
 import { clamp, TAU } from '../core/math.js';
 import { PATHS } from '../data/paths.js';
 
-export function drawPlayer(G) {
-  const ctx = gfx.ctx, p = G.player, s = p.s, u = p.up, x = p.x, y = p.y, r = p.r;
-  const accent = G.build.color;
+// A co-op player who is down: a faint bubble with the revive ring filling and the bubble's own timer.
+export function drawDowned(G, p) {
+  const ctx = gfx.ctx, x = p.x, y = p.y, r = p.r;
+  ctx.globalAlpha = 0.35 + 0.1 * Math.sin(G.time * 6);
+  orb(x, y, r, p.chassis.color, '#ffffff', 0.5);
+  ctx.globalAlpha = 0.6; ctx.strokeStyle = '#ff8a8a'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x, y, r + 8, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(p.downT / 15, 0, 1)); ctx.stroke();
+  if (p.revT > 0) {
+    ctx.globalAlpha = 0.95; ctx.strokeStyle = '#8dffc4'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(x, y, r + 14, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(p.revT / 2, 0, 1)); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+export function drawPlayer(G, p) {
+  p = p || G.player;
+  const ctx = gfx.ctx, s = p.s, u = p.up, x = p.x, y = p.y, r = p.r;
+  const accent = p === G.player ? G.build.color : p.chassis.color;
   const blink = p.invuln > 0 && p.dashT <= 0 && Math.sin(G.time * 50) > 0;
 
   // Overdrive: a pulsing gold aura while one runs; a slow shimmer when the meter is full

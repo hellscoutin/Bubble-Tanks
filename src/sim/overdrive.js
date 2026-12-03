@@ -4,6 +4,7 @@ import { G } from './state.js';
 import { PATHS } from '../data/paths.js';
 import { pathPoints } from './progression.js';
 import { enemiesNear, playerHit, pulse, addHazard, heal } from './combat.js';
+import { isUp } from './players.js';
 import { ring, addBolt, setBanner, sound, shake } from './fx.js';
 import { emit } from '../core/events.js';
 import { rand, shuffle } from '../core/rng.js';
@@ -30,18 +31,18 @@ export function odPath(p) {
 }
 export function odActive(p, kind) { return p.odT > 0 && (!kind || p.odKind === kind); }
 
-// Pops charge the meter: about 1 + half the XP value, more for elites; a boss pop is worth a quarter.
-export function chargeOD(e) {
-  const p = G.player;
-  if (G.dead || p.odT > 0) return;
+// Pops charge the popper's meter: about 1 + half the XP value, more for elites; a boss pop is worth a quarter.
+export function chargeOD(e, p) {
+  p = p || G.players[0];
+  if (G.dead || !isUp(p) || p.odT > 0) return;
   const before = p.od;
   p.od = Math.min(OD_MAX, p.od + (e.boss ? 25 : 1 + e.xp * 0.5) * G.mod.od);
-  if (before < OD_MAX && p.od >= OD_MAX) emit('odReady');
+  if (before < OD_MAX && p.od >= OD_MAX) emit('odReady', p);
 }
 
-export function triggerOD() {
-  const p = G.player;
-  if (G.dead || p.od < OD_MAX || p.odT > 0) return false;
+export function triggerOD(p) {
+  p = p || G.players[0];
+  if (G.dead || !isUp(p) || p.od < OD_MAX || p.odT > 0) return false;
   const kind = odPath(p), def = OVERDRIVES[kind], s = p.s;
   p.od = 0; p.odKind = kind; p.odT = def.dur; p.odStep = 0;
   setBanner('OVERDRIVE', def.name);
@@ -54,7 +55,7 @@ export function triggerOD() {
       const e = c[i];
       addBolt(e.x + rand(-60, 60), e.y - 460, e.x, e.y, '#fff8b0', 0.3);
       if (!e.boss) e.frozT = Math.max(e.frozT, 0.8);
-      playerHit(e, s.power * 5, 0, 0, 'arc');
+      playerHit(e, s.power * 5, 0, 0, 'arc', p);
     }
     sound('zap');
   } else if (kind === 'alch') {
@@ -70,29 +71,29 @@ export function triggerOD() {
     for (let i = 0; i < 8; i++) {
       const t = c.length ? c[i % c.length] : null, a = rand(0, TAU), d = rand(80, 300);
       const x = t ? t.x + t.vx * 0.4 : p.x + Math.cos(a) * d, y = t ? t.y + t.vy * 0.4 : p.y + Math.sin(a) * d;
-      addHazard({ kind: 'shell', x, y, r: 80, dmg: s.power * 3.2, life: 0.55 + i * 0.12, max: 0.55 + i * 0.12 });
+      addHazard({ kind: 'shell', x, y, r: 80, dmg: s.power * 3.2, life: 0.55 + i * 0.12, max: 0.55 + i * 0.12, owner: p.i });
     }
   } else if (kind === 'salv') {
     for (const k of G.pickups) k.vac = k.vac || 1e-3;
-    heal(s.maxHp * 0.25);
+    heal(s.maxHp * 0.25, p);
   }
-  emit('overdrive', kind);
+  emit('overdrive', kind, p);
   return true;
 }
 
 // Per step while an Overdrive runs (the main loop calls it before the player moves).
-export function updateOD(dt) {
-  const p = G.player;
+export function updateOD(dt, p) {
+  p = p || G.players[0];
   if (p.odT <= 0) return;
   if (p.odKind === 'util') {
     // five shockwaves at 0.5 s intervals
     const due = Math.floor((OVERDRIVES.util.dur - p.odT) / 0.5) + 1;
-    while (p.odStep < Math.min(5, due)) { p.odStep++; pulse(p.x, p.y, 230, p.s.power * 3 + 20, '#ffe9a8'); }
+    while (p.odStep < Math.min(5, due)) { p.odStep++; pulse(p.x, p.y, 230, p.s.power * 3 + 20, '#ffe9a8', p); }
   }
   p.odT -= dt;
   if (p.odT <= 0) {
     p.odT = 0;
-    emit('overdriveEnd', p.odKind);
+    emit('overdriveEnd', p.odKind, p);
   }
 }
 // Damage and knockback multipliers while Bulwark runs.

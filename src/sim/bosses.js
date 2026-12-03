@@ -41,7 +41,8 @@ export function bossKilled(e) {
   for (let i = 0; i < G.ebullets.length; i++) G.ebullets[i].dead = true;   // the boss's shots pop with it
   if (G.bossGuardian) {
     for (let i = 0; i < 3; i++) dropPickup('heal', e.x, e.y, 14, rand(-120, 120), rand(-120, 120));
-    G.pendingMut++; G.menuT = Math.max(G.menuT, 1.3);
+    for (const p of G.players) p.pendingMut++;          // every player gets a mutation
+    G.menuT = Math.max(G.menuT, 1.3);
     setBanner(G.bossTitle + ' POPPED', 'Sector ' + G.sector + ' secured · mutation incoming');
     emit('guardianDown', e);
   } else {
