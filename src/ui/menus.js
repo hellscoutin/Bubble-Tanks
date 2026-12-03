@@ -13,7 +13,8 @@ import { utcDate, dailySeed, dailyChassis, dailyKey } from '../meta/daily.js';
 import { UNLOCKS } from '../meta/unlocks.js';
 import { meta, chassisOpen, startRunMeta, checkUnlocks, resetProgress } from './meta.js';
 import { openSettings, initSettingsUI, setSettingsTab } from './settings.js';
-import { coop, isLocalCoop, endCoop, startCoop, openLobby, initCoop, worldRuns } from './coop.js';
+import { coop, isLocalCoop, endCoop, startCoop, openLobby, initCoop, worldRuns, multiHud } from './coop.js';
+import { online, initOnline, leaveOnline, restartOnline, isHost, isClient } from './online.js';
 import { getSetting, setSetting, chosenDifficulty } from '../core/settings.js';
 import { STANDARD, bestKey, DIFF_COLORS } from '../data/difficulty.js';
 import { keys, remove } from '../core/storage.js';
@@ -51,6 +52,7 @@ export function showOnly(ov) {
   el.ovMod.classList.toggle('show', ov === 'mod');
   el.ovSettings.classList.toggle('show', ov === 'settings');
   el.ovCoop.classList.toggle('show', ov === 'coop');
+  el.ovNet.classList.toggle('show', ov === 'net');
 }
 export function setState(s) {
   ui.state = s;
@@ -91,6 +93,7 @@ function resumeClock() { ui.resetClock = true; }
 export function startGame(seed, daily, coopChs) {
   initAudio();
   if (!coopChs) endCoop();
+  if (online.mode) { leaveOnline(); document.body.classList.remove('online'); }
   // difficulty is fixed for the run; daily runs always use Standard so everyone's scores compare
   if (coopChs) newGame(coopChs, seed, { diff: chosenDifficulty(), local: true });
   else newGame(daily ? dailyChassis(daily) : chassisId, seed, { diff: daily ? STANDARD : chosenDifficulty() });
@@ -103,10 +106,44 @@ export function startGame(seed, daily, coopChs) {
   setState('play');
   resumeClock();
 }
-// DIVE AGAIN / R: the same kind of run again (a co-op run restarts with the same players).
-export function restart() { if (coop.active && coop.last) { coop.slots = coop.last.map(s => Object.assign({}, s)); startCoop(); } else startGame(); }
+// DIVE AGAIN / R: the same kind of run again (a co-op run restarts with the same players; online, the host
+// restarts for everyone and clients wait for that).
+export function restart() {
+  if (online.mode === 'host' && online.host) { restartOnline(); return; }
+  if (online.mode === 'join') return;
+  if (coop.active && coop.last) { coop.slots = coop.last.map(s => Object.assign({}, s)); startCoop(); } else startGame();
+}
+// An online run begins (or restarts) on this page: the host after Host.start, a client once its world exists.
+export function enterRun() {
+  if (!isClient()) G.modsOn = opt.modsOn;
+  startRunMeta();
+  resetInput();
+  resetHud();
+  document.body.classList.add('online');
+  el.btnInviteP.classList.toggle('hidden', !isHost());
+  el.btnRestartP.classList.toggle('hidden', online.mode === 'join');
+  showOnly(''); setState('play');
+  resumeClock();
+}
+// A client's run is over: the same results screen, waiting for the host to dive again.
+export function showClientOver() {
+  $('stScore').textContent = String(G.score); $('stWave').textContent = String(G.wave);
+  $('stLevel').textContent = String(G.team.level); $('stKills').textContent = String(G.kills);
+  $('overSub').textContent = 'Online · ' + G.players.length + ' players · waiting for the host to dive again';
+  $('overDaily').textContent = ''; $('overUnlock').textContent = '';
+  $('btnRestart').classList.add('hidden');
+  showOnly('over'); setState('over');
+}
+export function showNetEnd(title, msg) {
+  el.netTitle.textContent = title; el.netMsg.textContent = msg;
+  showOnly('net'); setState('over');
+}
 export function toMenu() {
   endCoop();
+  if (online.mode) leaveOnline();
+  document.body.classList.remove('online');
+  $('btnRestart').classList.remove('hidden');
+  el.btnInviteP.classList.add('hidden'); el.btnRestartP.classList.remove('hidden');
   resetInput();
   newGame(chassisId);
   G.banner = null;
@@ -115,6 +152,8 @@ export function toMenu() {
   refreshDifficulty();
   showOnly('start'); setState('menu');
 }
+// The host's invite screen during a run: back to the pause menu (the run never stopped).
+export function resumeFromInvite() { showOnly('pause'); setState('paused'); }
 export function pauseGame() {
   if (ui.state !== 'play') return;
   resetInput(); showOnly('pause'); setState('paused');
@@ -127,7 +166,7 @@ export function gameOver() {
   if (ui.state === 'over') return;
   resetInput();
   // daily runs are Standard, so they count toward the Standard best too; co-op keeps a best of its own
-  const n = G.players.length, dId = G.diff.id, key = n > 1 ? 'ff_best_coop' + n : bestKey(dId);
+  const n = G.players.length, dId = G.diff.id, key = n > 1 ? (G.online ? 'ff_best_online' : 'ff_best_coop') + n : bestKey(dId);
   const best = parseInt(load(key) || '0', 10) || 0, newBest = G.score > best;
   if (newBest) store(key, String(G.score));
   $('stScore').textContent = String(G.score);
@@ -145,7 +184,7 @@ export function gameOver() {
     od.textContent = 'Daily run ' + G.daily + ' · ' + (G.score > prev ? 'new daily best!' : 'daily best ' + prev);
   } else od.textContent = '';
   const mc = mutCount(G.player);
-  const dTag = (n > 1 ? 'Co-op · ' + n + ' players · ' : '') + (G.diff.id === 'standard' ? '' : G.diff.name + ' · ');
+  const dTag = (n > 1 ? (G.online ? 'Online · ' : 'Co-op · ') + n + ' players · ' : '') + (G.diff.id === 'standard' ? '' : G.diff.name + ' · ');
   $('overSub').textContent = dTag + (newBest ? 'New best! ' : 'Best: ' + best + ' · ') + G.player.chassis.name + ' → ' + G.build.title + (mc ? ' · ' + mc + ' mutation' + (mc > 1 ? 's' : '') : '');
   showOnly('over'); setState('over');
 }
@@ -293,6 +332,7 @@ export function buyNodeUI(id) {
   if (ui.state !== 'upgrade' || !NODE[id]) return;
   if (performance.now() - upOpenedAt < 380) return;   // guard against a held fire-click buying by accident
   const p = upPlayer();
+  if (isClient()) { if (nodeState(p, id) !== 'ok') { sound('deny'); return; } online.client.buy(id); sound('buy'); return; }   // the host decides
   if (!buyNode(p, id)) { sound('deny'); return; }
   if (p === G.player) G.build = buildInfo(p);
   sound(NODE[id].cap ? 'mut' : 'buy');
@@ -374,7 +414,7 @@ export function pickMutation(id, immediate) {
 
 // The simulation asks for a menu when its short delay after a level-up or guardian kill runs out.
 function onMenuDue() {
-  if (isLocalCoop()) { G.upWanted = false; return; }   // co-op: each player's tray handles picks and mutations, no pause
+  if (multiHud()) { G.upWanted = false; return; }   // co-op and online: each player's tray handles picks and mutations, no pause
   if (G.player.pendingMut > 0) openMutation();
   else if (G.upWanted && G.player.points > 0) {
     if (opt.levelUp === 'full') openUpgrades();
@@ -443,7 +483,11 @@ export function initMenus() {
   bind('btnSettings', () => openSettings('menu'));
   bind('btnSettingsP', () => openSettings('paused'));
   initCoop({ startGame, showOnly, setState, pauseGame, resumeGame, openUpgrades, toMenu, pickSectorMod, restart,
-    modOffer: () => modOffer, chassisId: () => chassisId });
+    modOffer: () => modOffer, chassisId: () => chassisId, resumeFromInvite });
+  const joinLinkOpened = initOnline({ chassisId: () => chassisId, enterRun, toMenu, showOver: showClientOver, showNetEnd, resumeFromInvite });
+  bind('btnInviteP', () => openLobby('online'));
+  bind('btnNetMenu', toMenu);
+  if (joinLinkOpened) setTimeout(() => openLobby('online'), 0);
   el.upWho.addEventListener('click', (e) => { const b = e.target.closest ? e.target.closest('[data-who]') : null; if (b) setUpPlayer(+b.dataset.who); });
   initSettingsUI({ refreshOptions, showOnly, setState, renderChassis: refreshChassis, refreshDifficulty, toggleFullscreen, resolveInputModes,
     resetProgress: () => { resetProgress(); refreshChassis(); }, clearDaily: clearDailyBests });

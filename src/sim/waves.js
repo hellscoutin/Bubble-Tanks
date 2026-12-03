@@ -4,7 +4,7 @@ import { UNLOCK, ENEMY } from './enemies/registry.js';
 import { spawnEnemy } from './enemies/update.js';
 import { sectorOf } from './scale.js';
 import { heal } from './combat.js';
-import { isUp, MP_SPAWN_R, returnFallen } from './players.js';
+import { isUp, MP_SPAWN_R, returnFallen, refreshCoop } from './players.js';
 import { setBanner, sound } from './fx.js';
 import { emit } from '../core/events.js';
 import { rnd, rand, randi, shuffle } from '../core/rng.js';
@@ -57,6 +57,7 @@ export function chooseSectorMod(id) {
 }
 
 export function startWave(w) {
+  refreshCoop();                // co-op: size the wave for whoever is in play now
   G.wave = w;
   G.sector = sectorOf(w);
   G.queue = [];

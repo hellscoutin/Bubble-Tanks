@@ -28,7 +28,7 @@ defineEffect({
     const ts = [];
     for (const a of G.allies) if (a.kind === 'turret' && !a.dead && a.owner === p.i) ts.push(a);
     while (ts.length >= p.s.turretN) ts.shift().dead = true;   // the player's oldest turret makes room
-    G.allies.push({ kind: 'turret', x: p.x, y: p.y, px: p.x, py: p.y, aim: p.aim, cd: 0.25, life: 7, max: 7, slot: 0, dead: false, owner: p.i });
+    G.allies.push({ kind: 'turret', x: p.x, y: p.y, px: p.x, py: p.y, aim: p.aim, cd: 0.25, life: 7, max: 7, slot: 0, dead: false, owner: p.i, nid: G.nid = (G.nid + 1) & 0xffff });
   }
 });
 

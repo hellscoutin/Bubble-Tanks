@@ -2,7 +2,7 @@
 import { el, ui } from './dom.js';
 import { startGame, pauseGame, resumeGame, openUpgrades, pickMutation, mutOffer, refreshOptions, toggleMute,
   setChassis, setUpTab, getUpTab, quickOpen, quickBuy, hideQuick, rerollMutation, startDaily, modOffer, pickSectorMod, restart } from './menus.js';
-import { coopKey, isLocalCoop, openLobby } from './coop.js';
+import { coopKey, isLocalCoop, openLobby, multiHud, localTrayPick } from './coop.js';
 import { chassisOpen } from './meta.js';
 import { openSettings, closeSettings, settingsTab, applyAllSettings } from './settings.js';
 import { initSettings, getSetting, setSetting } from '../core/settings.js';
@@ -80,6 +80,7 @@ function onKey(e, down) {
     else if (c === 'KeyE' || c === 'KeyU' || c === 'Tab') { hideQuick(); openUpgrades(); }
     else if (c === 'KeyF') toggleAuto();
     else if (c === 'KeyQ') input.odQueued = true;
+    else if (digit >= 1 && digit <= 3 && multiHud()) localTrayPick(digit - 1);      // online: this device's tray
     else if (digit >= 1 && digit <= 3 && quickOpen()) quickBuy(digit - 1);
   } else if (st === 'paused') {
     if (c === 'KeyP' || c === 'Escape') resumeGame();

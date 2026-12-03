@@ -14,6 +14,15 @@ export function drawTag(G, p) {
   ctx.strokeStyle = 'rgba(4,16,26,.85)'; ctx.lineWidth = 3;
   ctx.strokeText('P' + (p.i + 1), x, y + r + 9); ctx.fillText('P' + (p.i + 1), x, y + r + 9);
 }
+// Online: a disconnected player's tank, idle and faded while they have time to reconnect.
+export function drawGhost(G, p) {
+  const ctx = gfx.ctx;
+  ctx.globalAlpha = 0.22 + 0.06 * Math.sin(G.time * 3);
+  orb(p.x, p.y, p.r, p.chassis.color, '#ffffff', 0.4);
+  ctx.globalAlpha = 0.7; ctx.fillStyle = '#cfe8ff'; ctx.font = '800 10px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('P' + (p.i + 1) + ' · RECONNECTING', p.x, p.y - p.r - 14);
+  ctx.globalAlpha = 1;
+}
 // A co-op player who is down: a faint bubble with the revive ring filling and the bubble's own timer.
 export function drawDowned(G, p) {
   const ctx = gfx.ctx, x = p.x, y = p.y, r = p.r;

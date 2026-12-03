@@ -9,6 +9,7 @@ import { initMenus, refreshOptions, chassisId, startGame, pauseGame, resumeGame,
   buyNodeUI, setChassis } from './ui/menus.js';
 import { initInput, initOptions } from './ui/input.js';
 import { pollCoop, updateCoopHud, worldRuns, coop, trayInfo, trayPick, joinSlot, startCoop } from './ui/coop.js';
+import { online, isHost, isClient, hostFrame, clientFrame, netLabel } from './ui/online.js';
 import { openModPicker, pickSectorMod, startDaily } from './ui/menus.js';
 import { initMeta, meta, checkUnlocks } from './ui/meta.js';
 import { chooseSectorMod } from './sim/waves.js';
@@ -39,10 +40,29 @@ import { view } from './core/view.js';
 
 let lastT = 0, acc = 0;
 
+let netCache = '';
+function updateNetHud() {
+  const n = netLabel(), k = n ? n.text + n.q : '';
+  if (k === netCache) return;
+  netCache = k;
+  el.netLbl.classList.toggle('hidden', !n);
+  if (n) { el.netLbl.querySelector('span').textContent = n.text; el.netLbl.className = 'q-' + n.q; }
+}
 export function tick(dt) {
   pollCoop(dt);    // gamepads every frame (lobby joins, co-op input); a no-op outside co-op
-  // in local co-op the world keeps running while one player is in the upgrade tree (unless set to pause)
-  const running = () => ui.state === 'play' || (ui.state === 'upgrade' && worldRuns());
+  // an online client never steps the simulation: it draws what the host sends and sends its input
+  if (isClient()) {
+    clientFrame(dt);
+    render(G, 1, ui.state === 'play');
+    ui.renderDirty = false;
+    tickJuice(dt);
+    updateHud(); updateCoopHud(); updateNetHud();
+    return;
+  }
+  if (online.mode === 'join' && online.client) clientFrame(dt);     // the lobby: pings, waiting for the start
+  // in local co-op the world keeps running while one player is in the upgrade tree (unless set to pause);
+  // an online host's world never pauses (the others are still playing)
+  const running = () => ui.state === 'play' || (ui.state === 'upgrade' && worldRuns()) || (isHost() && ui.state !== 'over' && ui.state !== 'menu');
   if (running()) {
     G.hitStopCd = Math.max(0, G.hitStopCd - dt);
     if (G.hitStop > 0) G.hitStop -= dt;
@@ -56,6 +76,7 @@ export function tick(dt) {
       if (G.waveState === 'modwait' && !G.dead && ui.state === 'play') openModPicker();
       if (n >= MAX_STEPS && acc > STEP) acc = STEP;  // drop a backlog rather than spiral
     }
+    hostFrame();
     render(G, Math.min(1, acc / STEP), ui.state === 'play');
     ui.renderDirty = false;
     tickJuice(dt);
@@ -63,7 +84,8 @@ export function tick(dt) {
     render(G, Math.min(1, acc / STEP), false);
     ui.renderDirty = false;
   }
-  if (ui.state !== 'menu' && ui.state !== 'lobby') { updateHud(); updateCoopHud(); }
+  if (!running()) hostFrame();      // the lobby and the results screen keep serving the clients
+  if (ui.state !== 'menu' && ui.state !== 'lobby') { updateHud(); updateCoopHud(); updateNetHud(); }
 }
 
 function frame(t) {
@@ -96,7 +118,7 @@ if (location.hash.indexOf('debug') >= 0) {
     step, tick, render: () => render(G, 1, ui.state === 'play'), newGame,
     gainXp, startWave, hurtPlayer, spawnEnemy, spawnShot, dropPickup, applyRecalc, buildInfo,
     getSetting, setSetting, resetSettings, openSettings, closeSettings, toggleFullscreen, chosenDifficulty, difficultyRecord,
-    coop, trayInfo, trayPick, joinSlot, startCoop,
+    coop, trayInfo, trayPick, joinSlot, startCoop, online,
     triggerOD, odPath, OVERDRIVES, chooseSectorMod, pickSectorMod, openModPicker, startDaily, utcDate, dailySeed, dailyChassis, meta, checkUnlocks,
     startGame, pauseGame, resumeGame, toMenu, openUpgrades, pickMutation, buyNode: buyNodeUI, setChassis, el
   };

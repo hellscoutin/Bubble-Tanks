@@ -30,6 +30,11 @@ paths, with evolutions, mutations, fusions and eight chassis. Plays with mouse a
   Right Ctrl dash, Numpad Enter overdrive, Numpad / * − picks) or gamepads (sticks, RB dash, Y overdrive, D-pad
   picks, Start pause). Shared XP with personal upgrades, per-player cards and upgrade trays that never pause the
   fight, downed bubbles a teammate revives, a camera that zooms to keep everyone in view. Touch is for solo play.
+- **Online co-op:** up to 4 players on their own devices, peer to peer (WebRTC, no game server). The host's page
+  runs the game; others join with a copy/paste code, a join link or a QR code, and send an answer code back.
+  Clients see the host's difficulty; party scaling follows who is in play. Late joiners arrive at the next
+  wave break; a dropped player has 30 s to reconnect. Needs a connection and the same game version on both
+  sides; some strict networks can't connect directly.
 - **Settings:** one screen (start menu, pause menu, or O) with tabs for gameplay, controls, audio, feedback,
   display and progress; saved in the browser, with per-section and full reset.
 - **Feel:** squash and wobble on impacts, trauma-based screen shake with a directional kick (FULL / LOW / OFF;
@@ -68,11 +73,12 @@ src/
     players.js   the players in a run (G.players, 1-4), shared team XP, downed / revive, co-op scaling
   render/        canvas drawing (background cache, world layers, player, overlay, interpolation)
   fx/            event-bus listeners: Web Audio synth and feedback (particles, hit-stop, shake, vibration)
-  ui/            DOM HUD, menus, input wiring, local co-op (lobby, input sources, player cards), styles, HTML template
+  ui/            DOM HUD, menus, input wiring, local and online co-op screens, player cards, styles, HTML template
+  net/           online co-op: codec, transports (WebRTC, loopback for tests), host, client, session
   meta/          daily-run seeding and chassis-unlock rules (pure)
   assets/        PWA icons; sw.js is the service-worker template
 test/            units, settings, difficulty, stats parity against the original recalc(), content / systems / stretch
-                 scenarios, co-op simulation, local co-op input / zoom / leash, smoke test
+                 scenarios, co-op simulation, local co-op input / zoom / leash, online co-op over a loopback, smoke test
 build.mjs        esbuild bundle + inline into the HTML template; writes manifest, versioned sw.js and icons
 ```
 

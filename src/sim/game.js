@@ -37,7 +37,7 @@ import { cam, screenToWorldX, screenToWorldY } from '../core/view.js';
 import { chassisById } from '../data/chassis.js';
 import { modRecord } from '../data/modifiers.js';
 import { STANDARD } from '../data/difficulty.js';
-import { MAX_PLAYERS, coopScale, startPos, isUp, updateDowned, teamXpNext, leash, COLORS } from './players.js';
+import { MAX_PLAYERS, coopScale, startPos, isUp, updateDowned, teamXpNext, leash, COLORS, updateGhosts } from './players.js';
 
 function notDead(o) { return !o.dead; }
 function alive(o) { return o.life > 0; }
@@ -62,7 +62,7 @@ export function newGame(chassisId, seed, opts) {
     score: 0, kills: 0, shake: 0, shx: 0, shy: 0, flash: 0, banner: null,
     hitStop: 0, hitStopCd: 0, hitStopLast: 0, slowT: 0,
     dead: false, deadT: 0, overSent: false, players: [], team: null, coop: coopScale(n), spawnSeq: 0, build: null,
-    shareScreen: !!(opts && opts.local) && n > 1,
+    shareScreen: !!(opts && opts.local) && n > 1, online: !!(opts && opts.online), nid: 0,
     menuT: chs.some(c => c.mut) ? 0.9 : 0, upWanted: false
   });
   // G.player: the local player (player 0), for the UI and anything not yet written for several players
@@ -104,7 +104,7 @@ export function step(dt) {
 
   const ps = G.players;
   if (!G.dead) for (let i = 0; i < ps.length; i++) { const p = ps[i]; if (isUp(p)) { updateOD(dt, p); updatePlayer(dt, p); } }
-  if (ps.length > 1 && !G.dead) updateDowned(dt);
+  if (ps.length > 1 && !G.dead) { updateDowned(dt); updateGhosts(dt); }
   if (G.shareScreen && !G.dead) leash(dt);
   updateWave(dt);
   updateAllies(dt);
@@ -133,9 +133,10 @@ export function step(dt) {
   compact(G.texts, alive, textPool);
   for (let i = 0; i < ps.length; i++) if (ps[i].lure && ps[i].lure.dead) ps[i].lure = null;
 
-  // camera: follow the player, leaning a little toward the mouse; with several players, their middle
+  // camera: follow the player, leaning a little toward the mouse (online too: each screen is its own); local
+  // co-op shares one screen, so there it frames the players' middle
   let tx, ty;
-  if (ps.length === 1) {
+  if (ps.length === 1 || !G.shareScreen) {
     const p = ps[0], look = input.last === 'mouse' ? 0.1 : 0;
     tx = p.x + (screenToWorldX(input.mouseX) - p.x) * look; ty = p.y + (screenToWorldY(input.mouseY) - p.y) * look;
   } else {

@@ -10,7 +10,7 @@ import { ring, burst, sound, shake } from './fx.js';
 import { knockK } from './overdrive.js';
 
 export function addEHazard(h) {
-  h.t = 0; h.dead = false; h.hit = false; h.hitM = 0;     // hitM: bit i set once the wave has hit player i
+  h.t = 0; h.dead = false; h.hit = false; h.hitM = 0; h.nid = G.nid = (G.nid + 1) & 0xffff;     // hitM: bit i set once the wave has hit player i
   G.ehazards.push(h);
   return h;
 }

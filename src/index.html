@@ -24,6 +24,7 @@
     <div id="build"><span id="buildName">SCOUT MK I</span><span class="lbl" id="lvlLbl">LV 1</span></div>
     <div id="build2"></div>
     <div id="status"></div>
+    <div id="netLbl" class="hidden"><i></i><span></span></div>
   </div>
   <div id="hudR">
     <button class="hbtn od" id="btnOD" aria-label="Overdrive"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg><span class="hk">Q</span></button>
@@ -69,6 +70,7 @@
     <h2>PAUSED</h2>
     <button class="btn" id="btnResume">RESUME</button>
     <button class="btn alt" id="btnUpFromPause">UPGRADES</button>
+    <button class="btn alt hidden" id="btnInviteP">INVITE A PLAYER</button>
     <button class="btn alt" id="btnSettingsP">SETTINGS</button>
     <button class="btn alt" id="btnRestartP">RESTART</button>
     <button class="btn alt" id="btnMenuP">MENU</button>
@@ -111,7 +113,8 @@
 
 <div class="ov" id="ovCoop">
   <div class="panel wide coopP">
-    <div id="coopHead"><h2>LOCAL CO-OP</h2><button class="btn alt" id="btnCoopBack">BACK <kbd>Esc</kbd></button></div>
+    <div id="coopHead"><h2>CO-OP</h2><div id="coopTabs" role="tablist"><button class="tab sel" data-ct="local" role="tab">LOCAL</button><button class="tab" data-ct="online" role="tab">ONLINE</button></div><button class="btn alt" id="btnCoopBack">BACK <kbd>Esc</kbd></button></div>
+    <div id="localBody">
     <div class="sub">2-4 players on this screen. Press a button to join, choose a chassis each, then start. XP is shared and
       every player spends their own points; a teammate close by for 2 s revives anyone who goes down. Touch controls are for solo play.</div>
     <div id="coopSlots"></div>
@@ -119,6 +122,16 @@
       <b>Second keyboard</b> arrows · numpad aims and fires · Right Ctrl dash · Numpad Enter overdrive · Numpad / * − picks ·
       <b>Gamepad</b> sticks · RB dash · Y overdrive · D-pad picks · Start pause</div>
     <button class="btn" id="btnCoopStart" disabled>START (2+ PLAYERS)</button>
+    </div>
+    <div id="onlineBody" class="hidden"></div>
+  </div>
+</div>
+
+<div class="ov" id="ovNet">
+  <div class="panel">
+    <h2 id="netTitle">DISCONNECTED</h2>
+    <div class="sub" id="netMsg"></div>
+    <button class="btn" id="btnNetMenu">MENU</button>
   </div>
 </div>
 
