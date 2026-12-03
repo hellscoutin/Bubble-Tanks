@@ -37,14 +37,15 @@ import { cam, screenToWorldX, screenToWorldY } from '../core/view.js';
 import { chassisById } from '../data/chassis.js';
 import { modRecord } from '../data/modifiers.js';
 import { STANDARD } from '../data/difficulty.js';
-import { MAX_PLAYERS, coopScale, startPos, isUp, updateDowned, teamXpNext } from './players.js';
+import { MAX_PLAYERS, coopScale, startPos, isUp, updateDowned, teamXpNext, leash, COLORS } from './players.js';
 
 function notDead(o) { return !o.dead; }
 function alive(o) { return o.life > 0; }
 
 // Start a run. `chassisId` is one chassis id, or an array of up to four for a co-op run (one per player).
 // `seed` makes it reproducible; omitted, a fresh one is drawn. opts.diff: the difficulty record
-// (data/difficulty.js), fixed for the run; Standard if omitted.
+// (data/difficulty.js), fixed for the run; Standard if omitted. opts.local: a local co-op run on one screen
+// (every player gets their own input record, written by ui/coop.js, and a leash keeps them on screen together).
 export function newGame(chassisId, seed, opts) {
   const ids = (Array.isArray(chassisId) ? chassisId : [chassisId]).slice(0, MAX_PLAYERS);
   const chs = ids.map(chassisById), ch = chs[0], n = chs.length;
@@ -61,6 +62,7 @@ export function newGame(chassisId, seed, opts) {
     score: 0, kills: 0, shake: 0, shx: 0, shy: 0, flash: 0, banner: null,
     hitStop: 0, hitStopCd: 0, hitStopLast: 0, slowT: 0,
     dead: false, deadT: 0, overSent: false, players: [], team: null, coop: coopScale(n), spawnSeq: 0, build: null,
+    shareScreen: !!(opts && opts.local) && n > 1,
     menuT: chs.some(c => c.mut) ? 0.9 : 0, upWanted: false
   });
   // G.player: the local player (player 0), for the UI and anything not yet written for several players
@@ -68,8 +70,10 @@ export function newGame(chassisId, seed, opts) {
   for (let i = 0; i < n; i++) {
     const p = newPlayer(chs[i], i), at = startPos(i, n);
     p.x = p.px = at.x; p.y = p.py = at.y;
-    p.input = i === 0 ? input : newInput();
-    p.opt = i === 0 ? opt : newOpt();
+    const own = i > 0 || (opts && opts.local);
+    p.input = own ? newInput() : input;
+    p.opt = own ? newOpt() : opt;
+    p.color = COLORS[i];
     G.players.push(p);
   }
   // XP is one pool for the team; alone, player 0's own fields are the pool
@@ -101,6 +105,7 @@ export function step(dt) {
   const ps = G.players;
   if (!G.dead) for (let i = 0; i < ps.length; i++) { const p = ps[i]; if (isUp(p)) { updateOD(dt, p); updatePlayer(dt, p); } }
   if (ps.length > 1 && !G.dead) updateDowned(dt);
+  if (G.shareScreen && !G.dead) leash(dt);
   updateWave(dt);
   updateAllies(dt);
   // Time Slow (Overdrive) and Ashen Rebirth run the enemy side of the world slower

@@ -291,3 +291,80 @@ body.touch .hbtn.od { display: none; }
 @media (max-width: 560px) { .setRow { flex-direction: column; align-items: stretch; } .setC { align-self: flex-start; } }
 body.touch #btnSetBack kbd { display: none; }
 @media (max-width: 560px) { .setInfo { text-align: left; } .setRow.info .setC { flex: none; } }
+
+/* ---------- local co-op ---------- */
+/* HUD: the team's wave and XP stay; each player gets a card (HP + shield, Overdrive, points, state, upgrade tray) */
+body.coop #hpBar, body.coop #odBar, body.coop #build2, body.coop #btnOD, body.coop #quick { display: none !important; }
+/* the cards sit in a row along the bottom edge; trays grow upward from them */
+#coopCards { display: none; }
+body.coop #coopCards { display: flex; position: fixed; z-index: 6; left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right));
+  bottom: calc(8px + env(safe-area-inset-bottom)); gap: 6px; justify-content: center; align-items: flex-end; pointer-events: none; }
+.pc { flex: 1 1 0; max-width: 250px; min-width: 0; background: rgba(4,16,26,.62); border: 1.5px solid var(--pc); border-radius: 12px; padding: 5px 7px 6px;
+  display: flex; flex-direction: column; gap: 3px; pointer-events: auto; }
+.pc.down { border-style: dashed; background: rgba(60,10,20,.55); }
+.pc.out { opacity: .5; }
+.pc.odr .pco { box-shadow: 0 0 8px #ffe27a; }
+.pch { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: .05em; white-space: nowrap; overflow: hidden; }
+.pch b { color: #04101a; background: var(--pc); border-radius: 6px; padding: 0 5px; }
+.pcn { color: var(--ink); overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; font-size: 10px; }
+.pcp { color: #ffe27a; }
+.pcb { height: 9px; }
+.pcb .pchp { background: linear-gradient(90deg, #47e6a0, #8dffc4); }
+.pcb .pcsh { background: rgba(191,243,255,.7); height: 3px; top: auto; }
+.pco { height: 4px; }
+.pco i { background: linear-gradient(90deg, #ffb347, #ffe27a); }
+.pcs { font-size: 9.5px; font-weight: 800; letter-spacing: .05em; color: #ffd0d0; min-height: 0; }
+.pcs:empty { display: none; }
+.pc:not(.down):not(.out) .pcs { color: #ffe27a; }
+.pct:empty { display: none; }
+.pct { display: flex; flex-direction: column; gap: 3px; margin-top: 2px; }
+.pth { font-size: 9px; font-weight: 900; letter-spacing: .12em; color: var(--dim); display: flex; justify-content: space-between; }
+.ptt { color: #ffe27a; }
+.ptc { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 6px; border-radius: 8px; text-align: left; cursor: pointer;
+  background: rgba(255,255,255,.06); border: 1px solid currentColor; color: var(--ink); font: 700 11px/1.2 system-ui, sans-serif; }
+.ptc.mut { color: #ffe27a; }
+.ptc kbd { flex: none; min-width: 18px; text-align: center; color: var(--ink); }
+.ptc i { margin-left: auto; font-style: normal; font-size: 9px; opacity: .8; }
+/* the upgrade tree's player tabs */
+#upWho { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+#upWho .who { border: 1.5px solid var(--pc); background: rgba(4,16,26,.6); color: var(--pc); border-radius: 8px; padding: 3px 9px; font: 800 12px system-ui, sans-serif; cursor: pointer; min-height: 30px; }
+#upWho .who.sel { background: var(--pc); color: #04101a; }
+#upWho .who b { color: inherit; }
+#upWho span { font-size: 11px; color: var(--dim); }
+/* lobby */
+.coopP { max-height: 94vh; overflow: auto; }
+#coopHead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#coopHead h2 { margin: 0; }
+#coopSlots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 8px; margin: 4px 0 10px; }
+.cslot { border: 1.5px dashed var(--pc); border-radius: 14px; padding: 9px; display: flex; flex-direction: column; gap: 7px; min-height: 150px; background: rgba(255,255,255,.03); }
+.cslot.on { border-style: solid; background: rgba(255,255,255,.06); }
+.csh { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dim); font-weight: 700; }
+.csh b { color: #04101a; background: var(--pc); border-radius: 7px; padding: 1px 7px; font-weight: 900; }
+.csh span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.csx { width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--ink); font-size: 18px; cursor: pointer; }
+.csc { display: flex; align-items: stretch; gap: 6px; }
+.cca { flex: none; width: 36px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.07); color: var(--ink); cursor: pointer; }
+.ccn { flex: 1; min-width: 0; font-weight: 900; letter-spacing: .06em; font-size: 13px; color: var(--ink); text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.ccn i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
+.ccn small { font-weight: 500; letter-spacing: 0; font-size: 11px; color: var(--dim); line-height: 1.3; }
+.csk { font-size: 10.5px; color: var(--dim); line-height: 1.4; }
+.cjoin { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--dim); }
+.cjoin button { min-height: 38px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.07); color: var(--ink); font: 700 12px system-ui, sans-serif; cursor: pointer; text-align: left; padding: 4px 10px; }
+.coopKeys { font-size: 11.5px; }
+.coopKeys b { color: var(--ink); }
+#btnCoopStart { width: 100%; }
+#btnCoopStart:disabled { opacity: .45; cursor: default; }
+@media (max-width: 560px) { #coopSlots { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cslot { min-height: 0; } .ccn small { display: none; } .csk { display: none; } .ccn { font-size: 11px; } }
+@media (max-width: 400px) { #coopSlots { grid-template-columns: minmax(0, 1fr); } }
+/* narrow screens: the cards wrap two to a row so each tray stays readable */
+@media (max-width: 560px) { body.coop #coopCards { flex-wrap: wrap; } body.coop .pc { flex: 1 1 calc(50% - 6px); max-width: none; } }
+/* short screens (phones in landscape): the tray's three picks side by side, compact cards */
+@media (max-height: 520px), (max-width: 700px) {
+  .pc { padding: 3px 5px 4px; gap: 2px; border-radius: 10px; }
+  .pch { font-size: 9.5px; } .pcn { font-size: 9px; }
+  .pct { flex-direction: row; flex-wrap: wrap; }
+  .pth { flex-basis: 100%; font-size: 8px; }
+  .ptc { flex: 1 1 0; min-width: 0; min-height: 30px; padding: 2px 4px; font-size: 9.5px; gap: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; text-align: center; }
+  .ptc kbd { display: block; margin: 0 auto 1px; font-size: 9px; padding: 0 3px; min-width: 0; }
+  .ptc i { display: none; }
+}

@@ -13,6 +13,7 @@ import { utcDate, dailySeed, dailyChassis, dailyKey } from '../meta/daily.js';
 import { UNLOCKS } from '../meta/unlocks.js';
 import { meta, chassisOpen, startRunMeta, checkUnlocks, resetProgress } from './meta.js';
 import { openSettings, initSettingsUI, setSettingsTab } from './settings.js';
+import { coop, isLocalCoop, endCoop, startCoop, openLobby, initCoop, worldRuns } from './coop.js';
 import { getSetting, setSetting, chosenDifficulty } from '../core/settings.js';
 import { STANDARD, bestKey, DIFF_COLORS } from '../data/difficulty.js';
 import { keys, remove } from '../core/storage.js';
@@ -49,11 +50,12 @@ export function showOnly(ov) {
   el.ovOver.classList.toggle('show', ov === 'over');
   el.ovMod.classList.toggle('show', ov === 'mod');
   el.ovSettings.classList.toggle('show', ov === 'settings');
+  el.ovCoop.classList.toggle('show', ov === 'coop');
 }
 export function setState(s) {
   ui.state = s;
   ui.renderDirty = true;
-  el.hud.classList.toggle('hidden', s === 'menu');
+  el.hud.classList.toggle('hidden', s === 'menu' || s === 'lobby');
   refreshOptions();
 }
 // Reflect the current options in the always-visible HUD controls (the Settings screen renders itself).
@@ -62,7 +64,7 @@ export function refreshOptions() {
   el.sndWave.style.display = muted ? 'none' : '';
   el.btnMute.style.opacity = muted ? '0.55' : '1';
   el.btnAuto.classList.toggle('on', opt.auto);
-  el.touchBtns.classList.toggle('hidden', !(opt.touchUI && ui.state === 'play'));
+  el.touchBtns.classList.toggle('hidden', !(opt.touchUI && ui.state === 'play' && !isLocalCoop()));   // touch is single-player
   document.body.classList.toggle('touch', opt.touchUI);
   ui.renderDirty = true;
   syncQuick();
@@ -85,10 +87,13 @@ export function toggleFullscreen() {
 
 /* ---------- run flow ---------- */
 function resumeClock() { ui.resetClock = true; }
-export function startGame(seed, daily) {
+// coopChs: the chassis of each player in a local co-op run (ui/coop.js starts those)
+export function startGame(seed, daily, coopChs) {
   initAudio();
+  if (!coopChs) endCoop();
   // difficulty is fixed for the run; daily runs always use Standard so everyone's scores compare
-  newGame(daily ? dailyChassis(daily) : chassisId, seed, { diff: daily ? STANDARD : chosenDifficulty() });
+  if (coopChs) newGame(coopChs, seed, { diff: chosenDifficulty(), local: true });
+  else newGame(daily ? dailyChassis(daily) : chassisId, seed, { diff: daily ? STANDARD : chosenDifficulty() });
   G.daily = daily || '';
   G.modsOn = daily ? true : opt.modsOn;   // daily runs always offer sector modifiers
   startRunMeta();
@@ -98,7 +103,10 @@ export function startGame(seed, daily) {
   setState('play');
   resumeClock();
 }
+// DIVE AGAIN / R: the same kind of run again (a co-op run restarts with the same players).
+export function restart() { if (coop.active && coop.last) { coop.slots = coop.last.map(s => Object.assign({}, s)); startCoop(); } else startGame(); }
 export function toMenu() {
+  endCoop();
   resetInput();
   newGame(chassisId);
   G.banner = null;
@@ -118,9 +126,10 @@ export function resumeGame() {
 export function gameOver() {
   if (ui.state === 'over') return;
   resetInput();
-  // daily runs are Standard, so they count toward the Standard best too
-  const dId = G.diff.id, best = loadBest(dId), newBest = G.score > best;
-  if (newBest) store(bestKey(dId), String(G.score));
+  // daily runs are Standard, so they count toward the Standard best too; co-op keeps a best of its own
+  const n = G.players.length, dId = G.diff.id, key = n > 1 ? 'ff_best_coop' + n : bestKey(dId);
+  const best = parseInt(load(key) || '0', 10) || 0, newBest = G.score > best;
+  if (newBest) store(key, String(G.score));
   $('stScore').textContent = String(G.score);
   $('stWave').textContent = String(G.wave);
   $('stLevel').textContent = String(G.player.level);
@@ -136,7 +145,7 @@ export function gameOver() {
     od.textContent = 'Daily run ' + G.daily + ' · ' + (G.score > prev ? 'new daily best!' : 'daily best ' + prev);
   } else od.textContent = '';
   const mc = mutCount(G.player);
-  const dTag = G.diff.id === 'standard' ? '' : G.diff.name + ' · ';
+  const dTag = (n > 1 ? 'Co-op · ' + n + ' players · ' : '') + (G.diff.id === 'standard' ? '' : G.diff.name + ' · ');
   $('overSub').textContent = dTag + (newBest ? 'New best! ' : 'Best: ' + best + ' · ') + G.player.chassis.name + ' → ' + G.build.title + (mc ? ' · ' + mc + ' mutation' + (mc > 1 ? 's' : '') : '');
   showOnly('over'); setState('over');
 }
@@ -188,7 +197,9 @@ export function pickSectorMod(id, immediate) {
 }
 
 /* ---------- upgrade menu ---------- */
-let upTab = 0, upOpenedAt = 0;
+let upTab = 0, upOpenedAt = 0, upP = 0;     // upP: whose tree is showing (co-op: any player's)
+function upPlayer() { return (G && G.players[upP]) || G.player; }
+export function setUpPlayer(i) { if (G && G.players[i]) { upP = i; renderUpgrades(); } }
 export function setUpTab(i) { upTab = (i + PATHS.length) % PATHS.length; renderUpgrades(); }
 export function getUpTab() { return upTab; }
 
@@ -225,8 +236,12 @@ function statRow(k, v) { return '<div class="statRow"><span>' + k + '</span><b>'
 
 export function renderUpgrades() {
   if (!G) return;
-  const p = G.player, s = p.s;
+  const p = upPlayer(), s = p.s;
   let html = '';
+  if (G.players.length > 1) {          // co-op: whose tree, and a tab for each player
+    el.upWho.innerHTML = G.players.map((q, i) => '<button class="who' + (i === upP ? ' sel' : '') + '" data-who="' + i + '" style="--pc:' + q.color + '">P' + (i + 1) +
+      (q.points > 0 ? ' <b>+' + q.points + '</b>' : '') + '</button>').join('') + (worldRuns() ? '<span>The fight goes on</span>' : '');
+  } else el.upWho.innerHTML = '';
   for (let i = 0; i < PATHS.length; i++) {
     const T = PATHS[i];
     let avail = false;
@@ -257,7 +272,7 @@ export function renderUpgrades() {
   el.upNodes.innerHTML = html;
   el.upNodes.style.color = P.color;
 
-  html = '<h4>' + G.build.title + '</h4>' +
+  html = '<h4>' + buildInfo(p).title + '</h4>' +
     statRow('Chassis', p.chassis.name) +
     statRow('Damage', Math.round(s.dmg) + (s.barrels > 1 ? ' × ' + s.barrels : '')) +
     statRow('Fire rate', s.fireRate.toFixed(1) + '/s') +
@@ -277,24 +292,27 @@ export function renderUpgrades() {
 export function buyNodeUI(id) {
   if (ui.state !== 'upgrade' || !NODE[id]) return;
   if (performance.now() - upOpenedAt < 380) return;   // guard against a held fire-click buying by accident
-  const p = G.player;
+  const p = upPlayer();
   if (!buyNode(p, id)) { sound('deny'); return; }
-  G.build = buildInfo(p);
+  if (p === G.player) G.build = buildInfo(p);
   sound(NODE[id].cap ? 'mut' : 'buy');
   ui.renderDirty = true; // the tank behind the menu changes shape
   renderUpgrades();
   updateHud();
 }
-export function openUpgrades() {
+// i: whose tree (co-op); player 1 otherwise. In co-op the world keeps running behind it unless the
+// 'Co-op: pause for the upgrade tree' setting is on.
+export function openUpgrades(i) {
   if (ui.state !== 'play' && ui.state !== 'paused') return;
   if (G.dead) return;
-  resetInput();
+  upP = typeof i === 'number' && G.players[i] ? i : 0;
+  if (!worldRuns()) resetInput();
   ui.quick = false;           // the full tree replaces the quick-pick tray
   G.upWanted = false;
   G.menuT = G.player.pendingMut > 0 ? 0.25 : 0;
   upOpenedAt = performance.now();
   // jump to an invested path with something affordable if the current tab has nothing to buy
-  const p = G.player;
+  const p = upPlayer();
   let ok = PATHS[upTab].nodes.concat(PATHS[upTab].caps, PATHS[upTab].asc).some(n => nodeState(p, n.id) === 'ok');
   if (!ok && p.points > 0) {
     for (let i = 0; i < PATHS.length && !ok; i++) {
@@ -356,6 +374,7 @@ export function pickMutation(id, immediate) {
 
 // The simulation asks for a menu when its short delay after a level-up or guardian kill runs out.
 function onMenuDue() {
+  if (isLocalCoop()) { G.upWanted = false; return; }   // co-op: each player's tray handles picks and mutations, no pause
   if (G.player.pendingMut > 0) openMutation();
   else if (G.upWanted && G.player.points > 0) {
     if (opt.levelUp === 'full') openUpgrades();
@@ -409,7 +428,8 @@ function bind(id, fn) {
 }
 export function initMenus() {
   bind('btnPlay', () => startGame());
-  bind('btnRestart', () => startGame());
+  bind('btnRestart', restart);
+  bind('btnCoop', openLobby);
   bind('btnRestartP', () => startGame());
   bind('btnMenu', toMenu);
   bind('btnMenuP', toMenu);
@@ -422,6 +442,9 @@ export function initMenus() {
   bind('btnMute', toggleMute);
   bind('btnSettings', () => openSettings('menu'));
   bind('btnSettingsP', () => openSettings('paused'));
+  initCoop({ startGame, showOnly, setState, pauseGame, resumeGame, openUpgrades, toMenu, pickSectorMod, restart,
+    modOffer: () => modOffer, chassisId: () => chassisId });
+  el.upWho.addEventListener('click', (e) => { const b = e.target.closest ? e.target.closest('[data-who]') : null; if (b) setUpPlayer(+b.dataset.who); });
   initSettingsUI({ refreshOptions, showOnly, setState, renderChassis: refreshChassis, refreshDifficulty, toggleFullscreen, resolveInputModes,
     resetProgress: () => { resetProgress(); refreshChassis(); }, clearDaily: clearDailyBests });
   bind('btnMutReroll', rerollMutation);

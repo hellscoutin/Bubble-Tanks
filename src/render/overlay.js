@@ -8,6 +8,28 @@ import { clamp } from '../core/math.js';
 import { bossFrac } from '../sim/bosses.js';
 import { ENEMY } from '../sim/enemies/registry.js';
 
+// Co-op: a teammate off the screen gets an arrow at the edge in their colour, with their number.
+function drawTeamArrows(G) {
+  if (G.players.length < 2) return;
+  const ctx = gfx.ctx, W = view.W, H = view.H, VS = view.VS, S = view.SAFE, m = 30;
+  for (const p of G.players) {
+    if (p.out) continue;
+    const sx = (p.x - cam.x) * VS + W / 2, sy = (p.y - cam.y) * VS + H / 2;
+    if (sx > -p.r && sx < W + p.r && sy > Math.max(-p.r, view.hudBottom - p.r) && sy < H + p.r) continue;
+    const a = Math.atan2(sy - H / 2, sx - W / 2);
+    const px = clamp(sx, m + S.l, W - m - S.r), py = clamp(sy, Math.max(m + S.t, view.hudBottom + 20), H - m - S.b);
+    ctx.save(); ctx.translate(px, py);
+    ctx.globalAlpha = 0.95; ctx.fillStyle = p.color; ctx.strokeStyle = '#04101a'; ctx.lineWidth = 2;
+    ctx.save(); ctx.rotate(a);
+    ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(2, -11); ctx.lineTo(2, 11); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    circle(0, 0, 11); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#04101a'; ctx.font = '900 10px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(p.i + 1), 0, 1);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
 function drawStick(st, hintX, col) {
   const ctx = gfx.ctx, hy = view.H - 110 - view.SAFE.b;
   if (!st) {
@@ -72,8 +94,12 @@ export function drawOverlay(G, playing) {
   // Time Slow: a cool tint while the enemy side of the world runs slow
   if (G.warp < 1) { ctx.globalAlpha = 0.12; ctx.fillStyle = '#6cc7ff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
 
-  // damage vignette / flash
-  const low = p.hp / p.s.maxHp < 0.3 && !G.dead ? 0.16 + 0.1 * Math.sin(G.time * 6) : 0;
+  drawTeamArrows(G);
+
+  // damage vignette / flash (co-op: the lowest player who is up)
+  let hpF = p.hp / p.s.maxHp;
+  if (G.players.length > 1) { hpF = 1; for (const q of G.players) if (!q.down && !q.out) hpF = Math.min(hpF, q.hp / q.s.maxHp); }
+  const low = hpF < 0.3 && !G.dead ? 0.16 + 0.1 * Math.sin(G.time * 6) : 0;
   const v = Math.max(low, G.flash * 0.9 * opt.flashK);   // flashes scale with the Screen flashes setting
   if (v > 0.01) drawVignette(clamp(v, 0, 0.6));
 
@@ -110,7 +136,7 @@ export function drawOverlay(G, playing) {
   }
 
   // virtual sticks
-  if (opt.touchUI && playing) {
+  if (opt.touchUI && playing && G.players.length < 2) {     // touch is single-player
     drawStick(input.move, W * 0.2, '#bfeaff');
     drawStick(input.aim, W * 0.8, '#ffd9a8');
   }

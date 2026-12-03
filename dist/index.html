@@ -300,6 +300,83 @@ body.touch .hbtn.od { display: none; }
 @media (max-width: 560px) { .setRow { flex-direction: column; align-items: stretch; } .setC { align-self: flex-start; } }
 body.touch #btnSetBack kbd { display: none; }
 @media (max-width: 560px) { .setInfo { text-align: left; } .setRow.info .setC { flex: none; } }
+
+/* ---------- local co-op ---------- */
+/* HUD: the team's wave and XP stay; each player gets a card (HP + shield, Overdrive, points, state, upgrade tray) */
+body.coop #hpBar, body.coop #odBar, body.coop #build2, body.coop #btnOD, body.coop #quick { display: none !important; }
+/* the cards sit in a row along the bottom edge; trays grow upward from them */
+#coopCards { display: none; }
+body.coop #coopCards { display: flex; position: fixed; z-index: 6; left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right));
+  bottom: calc(8px + env(safe-area-inset-bottom)); gap: 6px; justify-content: center; align-items: flex-end; pointer-events: none; }
+.pc { flex: 1 1 0; max-width: 250px; min-width: 0; background: rgba(4,16,26,.62); border: 1.5px solid var(--pc); border-radius: 12px; padding: 5px 7px 6px;
+  display: flex; flex-direction: column; gap: 3px; pointer-events: auto; }
+.pc.down { border-style: dashed; background: rgba(60,10,20,.55); }
+.pc.out { opacity: .5; }
+.pc.odr .pco { box-shadow: 0 0 8px #ffe27a; }
+.pch { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: .05em; white-space: nowrap; overflow: hidden; }
+.pch b { color: #04101a; background: var(--pc); border-radius: 6px; padding: 0 5px; }
+.pcn { color: var(--ink); overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; font-size: 10px; }
+.pcp { color: #ffe27a; }
+.pcb { height: 9px; }
+.pcb .pchp { background: linear-gradient(90deg, #47e6a0, #8dffc4); }
+.pcb .pcsh { background: rgba(191,243,255,.7); height: 3px; top: auto; }
+.pco { height: 4px; }
+.pco i { background: linear-gradient(90deg, #ffb347, #ffe27a); }
+.pcs { font-size: 9.5px; font-weight: 800; letter-spacing: .05em; color: #ffd0d0; min-height: 0; }
+.pcs:empty { display: none; }
+.pc:not(.down):not(.out) .pcs { color: #ffe27a; }
+.pct:empty { display: none; }
+.pct { display: flex; flex-direction: column; gap: 3px; margin-top: 2px; }
+.pth { font-size: 9px; font-weight: 900; letter-spacing: .12em; color: var(--dim); display: flex; justify-content: space-between; }
+.ptt { color: #ffe27a; }
+.ptc { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 6px; border-radius: 8px; text-align: left; cursor: pointer;
+  background: rgba(255,255,255,.06); border: 1px solid currentColor; color: var(--ink); font: 700 11px/1.2 system-ui, sans-serif; }
+.ptc.mut { color: #ffe27a; }
+.ptc kbd { flex: none; min-width: 18px; text-align: center; color: var(--ink); }
+.ptc i { margin-left: auto; font-style: normal; font-size: 9px; opacity: .8; }
+/* the upgrade tree's player tabs */
+#upWho { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+#upWho .who { border: 1.5px solid var(--pc); background: rgba(4,16,26,.6); color: var(--pc); border-radius: 8px; padding: 3px 9px; font: 800 12px system-ui, sans-serif; cursor: pointer; min-height: 30px; }
+#upWho .who.sel { background: var(--pc); color: #04101a; }
+#upWho .who b { color: inherit; }
+#upWho span { font-size: 11px; color: var(--dim); }
+/* lobby */
+.coopP { max-height: 94vh; overflow: auto; }
+#coopHead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#coopHead h2 { margin: 0; }
+#coopSlots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 8px; margin: 4px 0 10px; }
+.cslot { border: 1.5px dashed var(--pc); border-radius: 14px; padding: 9px; display: flex; flex-direction: column; gap: 7px; min-height: 150px; background: rgba(255,255,255,.03); }
+.cslot.on { border-style: solid; background: rgba(255,255,255,.06); }
+.csh { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dim); font-weight: 700; }
+.csh b { color: #04101a; background: var(--pc); border-radius: 7px; padding: 1px 7px; font-weight: 900; }
+.csh span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.csx { width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--ink); font-size: 18px; cursor: pointer; }
+.csc { display: flex; align-items: stretch; gap: 6px; }
+.cca { flex: none; width: 36px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.07); color: var(--ink); cursor: pointer; }
+.ccn { flex: 1; min-width: 0; font-weight: 900; letter-spacing: .06em; font-size: 13px; color: var(--ink); text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.ccn i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
+.ccn small { font-weight: 500; letter-spacing: 0; font-size: 11px; color: var(--dim); line-height: 1.3; }
+.csk { font-size: 10.5px; color: var(--dim); line-height: 1.4; }
+.cjoin { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--dim); }
+.cjoin button { min-height: 38px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.07); color: var(--ink); font: 700 12px system-ui, sans-serif; cursor: pointer; text-align: left; padding: 4px 10px; }
+.coopKeys { font-size: 11.5px; }
+.coopKeys b { color: var(--ink); }
+#btnCoopStart { width: 100%; }
+#btnCoopStart:disabled { opacity: .45; cursor: default; }
+@media (max-width: 560px) { #coopSlots { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cslot { min-height: 0; } .ccn small { display: none; } .csk { display: none; } .ccn { font-size: 11px; } }
+@media (max-width: 400px) { #coopSlots { grid-template-columns: minmax(0, 1fr); } }
+/* narrow screens: the cards wrap two to a row so each tray stays readable */
+@media (max-width: 560px) { body.coop #coopCards { flex-wrap: wrap; } body.coop .pc { flex: 1 1 calc(50% - 6px); max-width: none; } }
+/* short screens (phones in landscape): the tray's three picks side by side, compact cards */
+@media (max-height: 520px), (max-width: 700px) {
+  .pc { padding: 3px 5px 4px; gap: 2px; border-radius: 10px; }
+  .pch { font-size: 9.5px; } .pcn { font-size: 9px; }
+  .pct { flex-direction: row; flex-wrap: wrap; }
+  .pth { flex-basis: 100%; font-size: 8px; }
+  .ptc { flex: 1 1 0; min-width: 0; min-height: 30px; padding: 2px 4px; font-size: 9.5px; gap: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; text-align: center; }
+  .ptc kbd { display: block; margin: 0 auto 1px; font-size: 9px; padding: 0 3px; min-width: 0; }
+  .ptc i { display: none; }
+}
 </style>
 </head>
 <body>
@@ -310,7 +387,7 @@ body.touch #btnSetBack kbd { display: none; }
   <div id="hudL">
     <div class="lbl" id="waveLbl">SECTOR 1 · WAVE 1</div>
     <div class="bar thin"><i id="waveFill"></i></div>
-    <div class="bar"><i id="hpFill"></i><i id="shFill"></i><span id="hpTxt">100 / 100</span></div>
+    <div class="bar" id="hpBar"><i id="hpFill"></i><i id="shFill"></i><span id="hpTxt">100 / 100</span></div>
     <div class="bar mid"><i id="xpFill"></i></div>
     <div class="bar mid od" id="odBar"><i id="odFill"></i><span id="odTxt">OVERDRIVE</span></div>
     <div id="build"><span id="buildName">SCOUT MK I</span><span class="lbl" id="lvlLbl">LV 1</span></div>
@@ -331,6 +408,8 @@ body.touch #btnSetBack kbd { display: none; }
   <div id="quickCards"></div>
 </div>
 
+<div id="coopCards"></div>
+
 <div id="touchBtns" class="hidden">
   <button class="tbtn small od" id="btnODT">OD</button>
   <button class="tbtn small" id="btnAuto">AUTO</button>
@@ -343,7 +422,7 @@ body.touch #btnSetBack kbd { display: none; }
     <div class="sub">Pop hostiles, drink their energy and evolve your craft. 8 chassis · 8 upgrade paths · 16 evolutions · 21 mutations.</div>
     <div class="secT">CHOOSE YOUR CHASSIS</div>
     <div id="chassisGrid"></div>
-    <div id="startRow"><button class="btn" id="btnPlay">DIVE IN</button><button class="btn daily" id="btnDaily">DAILY RUN</button><button class="btn alt" id="btnSettings">SETTINGS</button></div>
+    <div id="startRow"><button class="btn" id="btnPlay">DIVE IN</button><button class="btn daily" id="btnDaily">DAILY RUN</button><button class="btn alt" id="btnCoop">CO-OP</button><button class="btn alt" id="btnSettings">SETTINGS</button></div>
     <button class="diffChip" id="diffLine" title="Change difficulty in Settings"></button>
     <div class="sub" id="dailyLine"></div>
     <div class="keys">
@@ -367,7 +446,7 @@ body.touch #btnSetBack kbd { display: none; }
 
 <div class="ov" id="ovUp">
   <div class="panel wide">
-    <div id="upHead"><h2>EVOLVE</h2><div id="upPts">0 POINTS</div></div>
+    <div id="upHead"><h2>EVOLVE</h2><div id="upWho"></div><div id="upPts">0 POINTS</div></div>
     <div id="upTabs"></div>
     <div id="upBody">
       <div id="upNodes"></div>
@@ -396,6 +475,19 @@ body.touch #btnSetBack kbd { display: none; }
     <div id="setTabs" role="tablist"></div>
     <div id="setBody"></div>
     <div id="setFoot"><button class="btn alt" id="btnSetResetSec">RESET SECTION</button><button class="btn alt" id="btnSetResetAll">RESET ALL TO DEFAULTS</button></div>
+  </div>
+</div>
+
+<div class="ov" id="ovCoop">
+  <div class="panel wide coopP">
+    <div id="coopHead"><h2>LOCAL CO-OP</h2><button class="btn alt" id="btnCoopBack">BACK <kbd>Esc</kbd></button></div>
+    <div class="sub">2-4 players on this screen. Press a button to join, choose a chassis each, then start. XP is shared and
+      every player spends their own points; a teammate close by for 2 s revives anyone who goes down. Touch controls are for solo play.</div>
+    <div id="coopSlots"></div>
+    <div class="sub coopKeys"><b>Keyboard + mouse</b> WASD · mouse · Space dash · Q overdrive · 1-3 picks ·
+      <b>Second keyboard</b> arrows · numpad aims and fires · Right Ctrl dash · Numpad Enter overdrive · Numpad / * − picks ·
+      <b>Gamepad</b> sticks · RB dash · Y overdrive · D-pad picks · Start pause</div>
+    <button class="btn" id="btnCoopStart" disabled>START (2+ PLAYERS)</button>
   </div>
 </div>
 
@@ -478,6 +570,12 @@ body.touch #btnSetBack kbd { display: none; }
       "btnDaily",
       "dailyLine",
       "diffLine",
+      "ovCoop",
+      "coopSlots",
+      "btnCoopStart",
+      "coopCards",
+      "upWho",
+      "hpBar",
       "ovSettings",
       "setTabs",
       "setBody",
@@ -1891,11 +1989,17 @@ body.touch #btnSetBack kbd { display: none; }
     DPR: 1,
     // device pixel ratio actually used (capped at 2)
     VS: 1.125,
-    // world-to-screen zoom
+    // world-to-screen scale: VS0 × zoom
+    VS0: 1.125,
+    // the scale for this screen size
+    zoom: 1,
+    // local co-op zooms out to keep every player in view (1 when playing alone)
     SAFE: { t: 0, r: 0, b: 0, l: 0 },
     // safe-area insets, CSS px
     hudBottom: 90,
     // screen y just below the HUD block
+    cardsTop: 0,
+    // local co-op: screen y of the top of the player cards along the bottom (0: none)
     trayBottom: 0
     // screen y below the quick-pick tray while it is open, else 0
   };
@@ -1904,7 +2008,19 @@ body.touch #btnSetBack kbd { display: none; }
     view.W = Math.max(1, w);
     view.H = Math.max(1, h);
     view.DPR = dpr;
-    view.VS = Math.min(1.15, Math.max(0.6, Math.min(view.W, view.H) / 640));
+    view.VS0 = Math.min(1.15, Math.max(0.6, Math.min(view.W, view.H) / 640));
+    view.VS = view.VS0 * view.zoom;
+  }
+  function setZoom(z) {
+    view.zoom = z;
+    view.VS = view.VS0 * z;
+  }
+  var ZOOM_MIN = 0.55;
+  function fitZoom(bw, bh, top, pad, bottom) {
+    const band = Math.max(top, bottom || 0);
+    const aw = Math.max(1, view.W - 2 * pad), ah = Math.max(1, view.H - 2 * band - 2 * pad);
+    const z = Math.min(aw / Math.max(1, bw * view.VS0), ah / Math.max(1, bh * view.VS0));
+    return Math.max(ZOOM_MIN, Math.min(1, z));
   }
   function screenToWorldX(sx) {
     return (sx - view.W / 2) / view.VS + cam.x;
@@ -1947,6 +2063,8 @@ body.touch #btnSetBack kbd { display: none; }
   var REVIVE_R = 60;
   var REVIVE_HP = 0.4;
   var MP_SPAWN_R = 760;
+  var LEASH_R = 440;
+  var COLORS = ["#6cf0ff", "#ffb347", "#8dffc4", "#ff8ad8"];
   function coopScale(n) {
     const k = Math.max(0, n - 1);
     return { n, hp: 1 + 0.6 * k, budget: 1 + 0.5 * k, boss: 1 + 0.75 * k, xp: 1 + 0.5 * k };
@@ -2045,6 +2163,32 @@ body.touch #btnSetBack kbd { display: none; }
           p.revT = 0;
           emit("playerOut", p);
         }
+      }
+    }
+  }
+  function leash(dt) {
+    const ps = G.players;
+    let n = 0, cx = 0, cy = 0;
+    for (const p of ps) if (isUp(p)) {
+      cx += p.x;
+      cy += p.y;
+      n++;
+    }
+    if (n < 2) return;
+    cx /= n;
+    cy /= n;
+    const k = Math.min(1, 8 * dt);
+    for (const p of ps) {
+      if (!isUp(p)) continue;
+      const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy);
+      if (d <= LEASH_R) continue;
+      const ux = dx / d, uy = dy / d, over = d - LEASH_R;
+      p.x -= ux * over * k;
+      p.y -= uy * over * k;
+      const vr = p.vx * ux + p.vy * uy;
+      if (vr > 0) {
+        p.vx -= ux * vr;
+        p.vy -= uy * vr;
       }
     }
   }
@@ -3192,8 +3336,8 @@ body.touch #btnSetBack kbd { display: none; }
       node.textContent = v;
     }
   }
-  function setW(key, node, pct) {
-    const v = Math.round(pct * 10) / 10 + "%";
+  function setW(key, node, pct2) {
+    const v = Math.round(pct2 * 10) / 10 + "%";
     if (cache[key] !== v) {
       cache[key] = v;
       node.style.width = v;
@@ -3210,11 +3354,13 @@ body.touch #btnSetBack kbd { display: none; }
     setW("sh", el.shFill, s.maxShield > 0 ? clamp(p.shield / s.maxShield, 0, 1) * 100 : 0);
     setTxt("hpt", el.hpTxt, Math.ceil(p.hp) + " / " + s.maxHp + (p.shield >= 1 ? "  +" + Math.floor(p.shield) : ""));
     setW("xp", el.xpFill, clamp(p.xp / p.xpNext, 0, 1) * 100);
-    setTxt("lvl", el.lvlLbl, "LV " + p.level);
-    if (cache.bname !== G.build.title) {
-      cache.bname = G.build.title;
-      el.buildName.textContent = G.build.title;
-      el.buildName.style.color = G.build.color;
+    const team = G.players.length > 1;
+    setTxt("lvl", el.lvlLbl, (team ? "TEAM LV " : "LV ") + p.level);
+    const bname = team ? "CO-OP · " + G.players.length + " PLAYERS" : G.build.title;
+    if (cache.bname !== bname) {
+      cache.bname = bname;
+      el.buildName.textContent = bname;
+      el.buildName.style.color = team ? "#cfe8ff" : G.build.color;
     }
     let key = mutCount(p) + ":";
     for (let i = 0; i < PATHS.length; i++) key += pathPoints(p, PATHS[i]) + ",";
@@ -5687,6 +5833,7 @@ body.touch #btnSetBack kbd { display: none; }
       p.aim = Math.atan2(input2.aim.vy, input2.aim.vx);
       firing = true;
     } else if (input2.last === "pad") {
+      if (input2.look && (input2.look.vx || input2.look.vy)) p.aim = Math.atan2(input2.look.vy, input2.look.vx);
       firing = !!input2.fire;
     } else if (input2.last === "touch" && opt2.touchUI) {
       if (opt2.auto) {
@@ -6355,7 +6502,7 @@ body.touch #btnSetBack kbd { display: none; }
     odQueued: false
   };
   function newInput() {
-    return { keys: {}, mouseX: 0, mouseY: 0, mouseDown: false, last: "pad", move: null, aim: null, fire: false, dashQueued: false, odQueued: false };
+    return { keys: {}, mouseX: 0, mouseY: 0, mouseDown: false, last: "pad", move: null, aim: null, look: null, fire: false, dashQueued: false, odQueued: false };
   }
   function newOpt() {
     return { touchUI: false, auto: false, deadzone: MOVE_DZ };
@@ -6504,6 +6651,7 @@ body.touch #btnSetBack kbd { display: none; }
       coop: coopScale(n),
       spawnSeq: 0,
       build: null,
+      shareScreen: !!(opts && opts.local) && n > 1,
       menuT: chs.some((c) => c.mut) ? 0.9 : 0,
       upWanted: false
     });
@@ -6514,8 +6662,10 @@ body.touch #btnSetBack kbd { display: none; }
       const p = newPlayer(chs[i], i), at = startPos(i, n);
       p.x = p.px = at.x;
       p.y = p.py = at.y;
-      p.input = i === 0 ? input : newInput();
-      p.opt = i === 0 ? opt : newOpt();
+      const own = i > 0 || opts && opts.local;
+      p.input = own ? newInput() : input;
+      p.opt = own ? newOpt() : opt;
+      p.color = COLORS[i];
       G.players.push(p);
     }
     G.team = n === 1 ? G.players[0] : { xp: 0, level: 1, xpNext: teamXpNext(1) };
@@ -6553,6 +6703,7 @@ body.touch #btnSetBack kbd { display: none; }
       }
     }
     if (ps.length > 1 && !G.dead) updateDowned(dt);
+    if (G.shareScreen && !G.dead) leash(dt);
     updateWave(dt);
     updateAllies(dt);
     if (G.warpT > 0) G.warpT -= dt;
@@ -6872,6 +7023,14 @@ body.touch #btnSetBack kbd { display: none; }
       def: true,
       nextRun: true,
       help: "Choose a risk-for-reward modifier at the start of each sector. Daily runs always use them."
+    },
+    {
+      id: "coopPause",
+      section: "Gameplay",
+      label: "Co-op: pause for the upgrade tree",
+      type: "toggle",
+      def: false,
+      help: "Off: the fight goes on while one player browses their tree (quick picks never pause)."
     },
     {
       id: "touch",
@@ -7560,6 +7719,617 @@ body.touch #btnSetBack kbd { display: none; }
     });
   }
 
+  // src/ui/sources.js
+  var SRC_NAMES = { kbm: "Keyboard + mouse", kb2: "Second keyboard", pad: "Gamepad" };
+  var KEYS = {
+    kbm: {
+      dash: ["Space", "ShiftLeft"],
+      od: ["KeyQ"],
+      picks: ["Digit1", "Digit2", "Digit3"],
+      tree: ["KeyE"],
+      join: ["Space"],
+      start: ["Enter"],
+      prev: ["KeyA"],
+      next: ["KeyD"],
+      leave: ["Backspace"]
+    },
+    kb2: {
+      dash: ["ControlRight", "ShiftRight"],
+      od: ["NumpadEnter", "Numpad0"],
+      picks: ["NumpadDivide", "NumpadMultiply", "NumpadSubtract"],
+      tree: ["NumpadAdd"],
+      join: ["ControlRight"],
+      start: ["NumpadEnter"],
+      prev: ["ArrowLeft"],
+      next: ["ArrowRight"],
+      leave: ["NumpadDecimal"]
+    }
+  };
+  var PICK_HINTS = { kbm: ["1", "2", "3"], kb2: ["/", "*", "−"], pad: ["◀", "▲", "▶"] };
+  var PLAY_ACTIONS = ["dash", "od", "picks", "tree"];
+  var LOBBY_ACTIONS = ["join", "start", "prev", "next", "leave"];
+  function keyAction(src, code, lobby) {
+    const K = KEYS[src];
+    if (!K) return null;
+    for (const a2 of lobby ? LOBBY_ACTIONS : PLAY_ACTIONS) {
+      const i = K[a2].indexOf(code);
+      if (i >= 0) return a2 === "picks" ? "pick" + i : a2;
+    }
+    return null;
+  }
+  var KB2_AIM = { Numpad8: [0, -1], Numpad2: [0, 1], Numpad4: [-1, 0], Numpad6: [1, 0], Numpad7: [-1, -1], Numpad9: [1, -1], Numpad1: [-1, 1], Numpad3: [1, 1] };
+  function setMove(inp, x, y) {
+    const l = Math.hypot(x, y);
+    const m = inp.move || (inp.move = { vx: 0, vy: 0, mag: 0 });
+    if (l < 1e-6) {
+      m.vx = 0;
+      m.vy = 0;
+      m.mag = 0;
+      return;
+    }
+    const k = l > 1 ? 1 / l : 1;
+    m.vx = x * k;
+    m.vy = y * k;
+    m.mag = Math.min(1, l);
+  }
+  function keyAxes(keys2, left, right, up, down) {
+    return [(keys2[right] ? 1 : 0) - (keys2[left] ? 1 : 0), (keys2[down] ? 1 : 0) - (keys2[up] ? 1 : 0)];
+  }
+  function readKbm(keys2, inp, p, wx, wy, fire) {
+    inp.last = "pad";
+    const [x, y] = keyAxes(keys2, "KeyA", "KeyD", "KeyW", "KeyS");
+    setMove(inp, x, y);
+    const lk = inp.look || (inp.look = { vx: 1, vy: 0 });
+    const dx = wx - p.x, dy = wy - p.y, l = Math.hypot(dx, dy);
+    if (l > 1) {
+      lk.vx = dx / l;
+      lk.vy = dy / l;
+    }
+    inp.aim = null;
+    inp.fire = !!fire;
+  }
+  function readKb2(keys2, inp) {
+    inp.last = "pad";
+    const [x, y] = keyAxes(keys2, "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown");
+    setMove(inp, x, y);
+    let ax = 0, ay = 0;
+    for (const k in KB2_AIM) if (keys2[k]) {
+      ax += KB2_AIM[k][0];
+      ay += KB2_AIM[k][1];
+    }
+    const l = Math.hypot(ax, ay);
+    if (l > 0) {
+      const a2 = inp.aimRec || (inp.aimRec = { vx: 1, vy: 0, mag: 1 });
+      a2.vx = ax / l;
+      a2.vy = ay / l;
+      a2.mag = 1;
+      inp.aim = a2;
+      const lk = inp.look || (inp.look = { vx: 1, vy: 0 });
+      lk.vx = a2.vx;
+      lk.vy = a2.vy;
+    } else inp.aim = null;
+    inp.fire = false;
+  }
+  var PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+  var STICK_DZ = 0.22;
+  var AIM_DZ = 0.35;
+  function pressed(gp, i) {
+    const b = gp.buttons && gp.buttons[i];
+    return !!b && (b.pressed || b.value > 0.5);
+  }
+  function stick(x, y, dz) {
+    const l = Math.hypot(x, y);
+    if (l < dz) return [0, 0, 0];
+    const m = Math.min(1, (l - dz) / (1 - dz));
+    return [x / l * m, y / l * m, m];
+  }
+  function padMask(gp) {
+    let m = 0;
+    if (!gp || !gp.buttons) return 0;
+    for (let i = 0; i < gp.buttons.length && i < 31; i++) if (pressed(gp, i)) m |= 1 << i;
+    return m;
+  }
+  function padPresses(gp, prev) {
+    const now = padMask(gp), down = now & ~prev, out = [];
+    for (const k in PAD) if (down & 1 << PAD[k]) out.push(k);
+    return { mask: now, presses: out };
+  }
+  function readPad(gp, inp) {
+    inp.last = "pad";
+    if (!gp || !gp.connected) {
+      setMove(inp, 0, 0);
+      inp.aim = null;
+      inp.fire = false;
+      return 0;
+    }
+    const ax = gp.axes || [];
+    const [mx, my] = stick(ax[0] || 0, ax[1] || 0, STICK_DZ);
+    setMove(inp, mx, my);
+    const [rx, ry, rm] = stick(ax[2] || 0, ax[3] || 0, AIM_DZ);
+    const lk = inp.look || (inp.look = { vx: 1, vy: 0 });
+    if (rm > 0) {
+      const a2 = inp.aimRec || (inp.aimRec = { vx: 1, vy: 0, mag: 1 });
+      const l = Math.hypot(rx, ry);
+      a2.vx = rx / l;
+      a2.vy = ry / l;
+      a2.mag = 1;
+      inp.aim = a2;
+      lk.vx = a2.vx;
+      lk.vy = a2.vy;
+    } else inp.aim = null;
+    inp.fire = pressed(gp, PAD.RT);
+    return ax[0] || 0;
+  }
+
+  // src/ui/coop.js
+  var MUT_T = 12;
+  var coop = {
+    slots: [],
+    // lobby: { src: 'kbm' | 'kb2' | 'pad', pad: gamepad index or -1, ch: chassis id }
+    active: false,
+    // a local co-op run is on
+    last: null
+    // the slots of the last co-op run, for DIVE AGAIN
+  };
+  var deps2 = null;
+  var padPrev = {};
+  var padStickX = {};
+  var trays = [];
+  function isLocalCoop() {
+    return coop.active && G && G.players.length > 1;
+  }
+  function pads() {
+    try {
+      return navigator.getGamepads ? Array.from(navigator.getGamepads()) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function openLobby() {
+    if (!coop.slots.length && coop.last) coop.slots = coop.last.map((s) => Object.assign({}, s));
+    renderLobby();
+    deps2.showOnly("coop");
+    deps2.setState("lobby");
+  }
+  function closeLobby() {
+    deps2.toMenu();
+  }
+  function freeChassis(prefer) {
+    const open = CHASSIS.filter((c) => chassisOpen(c.id)).map((c) => c.id);
+    if (prefer && open.indexOf(prefer) >= 0 && !coop.slots.some((s) => s.ch === prefer)) return prefer;
+    return open.find((id) => !coop.slots.some((s) => s.ch === id)) || open[0];
+  }
+  function joinSlot(src, pad) {
+    if (coop.slots.length >= MAX_PLAYERS) return false;
+    if (coop.slots.some((s) => s.src === src && (src !== "pad" || s.pad === pad))) return false;
+    coop.slots.push({ src, pad: src === "pad" ? pad : -1, ch: freeChassis(coop.slots.length ? null : deps2.chassisId()) });
+    sound("pick");
+    renderLobby();
+    return true;
+  }
+  function leaveSlot(i) {
+    if (!coop.slots[i]) return;
+    coop.slots.splice(i, 1);
+    sound("deny");
+    renderLobby();
+  }
+  function cycleSlot(i, d) {
+    const s = coop.slots[i];
+    if (!s) return;
+    const open = CHASSIS.filter((c) => chassisOpen(c.id)).map((c) => c.id);
+    let k = open.indexOf(s.ch);
+    for (let n = 0; n < open.length; n++) {
+      k = (k + d + open.length) % open.length;
+      if (!coop.slots.some((o, j) => j !== i && o.ch === open[k])) break;
+    }
+    s.ch = open[k];
+    sound("pick");
+    renderLobby();
+  }
+  function canStart() {
+    return coop.slots.length >= 2;
+  }
+  function startCoop() {
+    if (!canStart()) {
+      sound("deny");
+      return false;
+    }
+    coop.last = coop.slots.map((s) => Object.assign({}, s));
+    coop.active = true;
+    deps2.startGame(void 0, null, coop.slots.map((s) => s.ch));
+    const dz = getSetting("deadzone");
+    G.players.forEach((p, i) => {
+      p.src = coop.slots[i].src;
+      p.pad = coop.slots[i].pad;
+      p.opt.deadzone = dz;
+    });
+    trays.length = 0;
+    initCards();
+    document.body.classList.add("coop");
+    return true;
+  }
+  function endCoop() {
+    coop.active = false;
+    document.body.classList.remove("coop");
+    if (el.coopCards) el.coopCards.innerHTML = "";
+    view.cardsTop = 0;
+    setZoom(1);
+  }
+  function slotHint(s) {
+    if (s.src === "kbm") return "A / D change · Backspace leave · Enter start";
+    if (s.src === "kb2") return "← / → change · Numpad . leave · Numpad Enter start";
+    return "Stick or D-pad change · B leave · Start begins";
+  }
+  function renderLobby() {
+    let html = "";
+    for (let i = 0; i < MAX_PLAYERS; i++) {
+      const s = coop.slots[i], col = COLORS[i];
+      if (s) {
+        const C2 = chassisById(s.ch);
+        html += '<div class="cslot on" style="--pc:' + col + '"><div class="csh"><b>P' + (i + 1) + "</b><span>" + SRC_NAMES[s.src] + (s.src === "pad" ? " " + (s.pad + 1) : "") + '</span><button class="csx" data-leave="' + i + '" aria-label="Leave">&times;</button></div><div class="csc"><button class="cca" data-cyc="' + i + ',-1" aria-label="Previous chassis">&#9664;</button><div class="ccn"><i style="background:' + C2.color + '"></i>' + C2.name.toUpperCase() + "<small>" + C2.desc + '</small></div><button class="cca" data-cyc="' + i + ',1" aria-label="Next chassis">&#9654;</button></div><div class="csk">' + slotHint(s) + "</div></div>";
+      } else {
+        const kbm = coop.slots.some((o) => o.src === "kbm"), kb2 = coop.slots.some((o) => o.src === "kb2");
+        html += '<div class="cslot" style="--pc:' + col + '"><div class="csh"><b>P' + (i + 1) + '</b><span>Press to join</span></div><div class="cjoin">' + (kbm ? "" : '<button data-join="kbm">Keyboard + mouse <kbd>Space</kbd></button>') + (kb2 ? "" : '<button data-join="kb2">Second keyboard <kbd>Right Ctrl</kbd></button>') + "<span>Gamepad: press <b>A</b></span></div></div>";
+      }
+    }
+    el.coopSlots.innerHTML = html;
+    el.btnCoopStart.disabled = !canStart();
+    el.btnCoopStart.textContent = canStart() ? "START · " + coop.slots.length + " PLAYERS" : "START (2+ PLAYERS)";
+  }
+  function coopKey(code) {
+    if (ui.state === "lobby") {
+      if (code === "Escape") {
+        closeLobby();
+        return true;
+      }
+      for (const src of ["kbm", "kb2"]) {
+        const a2 = keyAction(src, code, true);
+        if (!a2) continue;
+        const i = coop.slots.findIndex((s) => s.src === src);
+        if (a2 === "join" && i < 0) {
+          joinSlot(src);
+          return true;
+        }
+        if (a2 === "start" && i >= 0) {
+          startCoop();
+          return true;
+        }
+        if (i < 0) continue;
+        if (a2 === "prev") {
+          cycleSlot(i, -1);
+          return true;
+        }
+        if (a2 === "next") {
+          cycleSlot(i, 1);
+          return true;
+        }
+        if (a2 === "leave") {
+          leaveSlot(i);
+          return true;
+        }
+      }
+      return false;
+    }
+    if (!isLocalCoop()) return false;
+    const world = ui.state === "play" || ui.state === "upgrade" && worldRuns();
+    if (ui.state === "modpick") {
+      for (const src of ["kb2"]) {
+        const a2 = keyAction(src, code);
+        if (a2 && a2.indexOf("pick") === 0) {
+          const m = deps2.modOffer()[+a2.slice(4)];
+          if (m) deps2.pickSectorMod(m.id, true);
+          return true;
+        }
+      }
+      return false;
+    }
+    if (!world) return false;
+    for (let i = 0; i < G.players.length; i++) {
+      const p = G.players[i], a2 = keyAction(p.src, code);
+      if (!a2) continue;
+      if (ui.state === "upgrade" && p.src === "kbm" && (a2.indexOf("pick") === 0 || a2 === "tree")) return false;
+      if (a2 === "dash") {
+        p.input.dashQueued = true;
+        return true;
+      }
+      if (a2 === "od") {
+        p.input.odQueued = true;
+        return true;
+      }
+      if (a2.indexOf("pick") === 0) {
+        trayPick(i, +a2.slice(4));
+        return true;
+      }
+      if (a2 === "tree" && ui.state === "play") {
+        deps2.openUpgrades(i);
+        return true;
+      }
+    }
+    return false;
+  }
+  function worldRuns() {
+    return isLocalCoop() && !getSetting("coopPause");
+  }
+  function pollCoop(dt) {
+    const list = pads();
+    const presses = {};
+    for (const gp of list) {
+      if (!gp) continue;
+      const r = padPresses(gp, padPrev[gp.index] || 0);
+      padPrev[gp.index] = r.mask;
+      presses[gp.index] = r.presses;
+    }
+    if (ui.state === "menu") {
+      for (const k in presses) if (presses[k].indexOf("A") >= 0 || presses[k].indexOf("START") >= 0) {
+        openLobby();
+        joinSlot("pad", +k);
+        return;
+      }
+      return;
+    }
+    if (ui.state === "lobby") {
+      for (const gp of list) {
+        if (!gp) continue;
+        const pr = presses[gp.index] || [], i = coop.slots.findIndex((s) => s.src === "pad" && s.pad === gp.index);
+        if (i < 0) {
+          if (pr.indexOf("A") >= 0 || pr.indexOf("START") >= 0) joinSlot("pad", gp.index);
+          continue;
+        }
+        if (pr.indexOf("B") >= 0) {
+          leaveSlot(i);
+          continue;
+        }
+        if (pr.indexOf("START") >= 0) {
+          startCoop();
+          return;
+        }
+        const x = gp.axes && gp.axes[0] || 0, px = padStickX[gp.index] || 0;
+        padStickX[gp.index] = x;
+        if (pr.indexOf("LEFT") >= 0 || x < -0.6 && px >= -0.6) cycleSlot(i, -1);
+        else if (pr.indexOf("RIGHT") >= 0 || x > 0.6 && px <= 0.6) cycleSlot(i, 1);
+      }
+      return;
+    }
+    if (!isLocalCoop()) return;
+    const padOf = (i) => list.find((g) => g && g.index === G.players[i].pad);
+    if (ui.state === "paused") {
+      G.players.forEach((p, i) => {
+        if (p.src === "pad" && (presses[p.pad] || []).indexOf("START") >= 0) deps2.resumeGame();
+      });
+      return;
+    }
+    if (ui.state === "over") {
+      G.players.forEach((p) => {
+        const pr = presses[p.pad] || [];
+        if (p.src === "pad" && (pr.indexOf("START") >= 0 || pr.indexOf("A") >= 0)) deps2.restart();
+      });
+      return;
+    }
+    if (ui.state === "modpick") {
+      G.players.forEach((p) => {
+        if (p.src !== "pad") return;
+        const pr = presses[p.pad] || [], k = pr.indexOf("LEFT") >= 0 ? 0 : pr.indexOf("UP") >= 0 ? 1 : pr.indexOf("RIGHT") >= 0 ? 2 : -1;
+        const m = k >= 0 ? deps2.modOffer()[k] : null;
+        if (m) deps2.pickSectorMod(m.id, true);
+      });
+      return;
+    }
+    const world = ui.state === "play" || ui.state === "upgrade" && worldRuns();
+    const autoFire = getSetting("autoFire") === "on";
+    for (let i = 0; i < G.players.length; i++) {
+      const p = G.players[i], inp = p.input;
+      if (!world) {
+        inp.move = null;
+        inp.aim = null;
+        inp.fire = false;
+        continue;
+      }
+      if (p.src === "kbm") readKbm(input.keys, inp, p, screenToWorldX(input.mouseX), screenToWorldY(input.mouseY), input.mouseDown || autoFire);
+      else if (p.src === "kb2") readKb2(input.keys, inp);
+      else {
+        readPad(padOf(i), inp);
+        for (const b of presses[p.pad] || []) {
+          if (b === "RB") inp.dashQueued = true;
+          else if (b === "Y") inp.odQueued = true;
+          else if (b === "LEFT") trayPick(i, 0);
+          else if (b === "UP") trayPick(i, 1);
+          else if (b === "RIGHT") trayPick(i, 2);
+          else if (b === "START" && ui.state === "play") {
+            deps2.pauseGame();
+            return;
+          } else if (b === "BACK" && ui.state === "play") {
+            deps2.openUpgrades(i);
+            return;
+          }
+        }
+      }
+    }
+    updateZoom(dt);
+  }
+  function updateZoom(dt) {
+    if (!isLocalCoop()) return;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, n = 0;
+    for (const p of G.players) {
+      if (p.out) continue;
+      x0 = Math.min(x0, p.x);
+      x1 = Math.max(x1, p.x);
+      y0 = Math.min(y0, p.y);
+      y1 = Math.max(y1, p.y);
+      n++;
+    }
+    if (!n) return;
+    const margin = 170;
+    view.cardsTop = el.coopCards.getBoundingClientRect().top;
+    const z = fitZoom(x1 - x0 + 2 * margin, y1 - y0 + 2 * margin, view.hudBottom, 16, view.H - view.cardsTop);
+    setZoom(view.zoom + (z - view.zoom) * Math.min(1, 3 * dt));
+  }
+  function initCards() {
+    let html = "";
+    G.players.forEach((p, i) => {
+      html += '<div class="pc" data-pi="' + i + '" style="--pc:' + p.color + '"><div class="pch"><b>P' + (i + 1) + '</b><span class="pcn"></span><span class="pcp"></span></div><div class="bar pcb"><i class="pchp"></i><i class="pcsh"></i></div><div class="bar pco"><i></i></div><div class="pcs"></div><div class="pct"></div></div>';
+      trays[i] = { mode: "", key: "", ids: [], mut: null, until: 0, html: "" };
+    });
+    el.coopCards.innerHTML = html;
+    markHudLayout();
+    const nodes = el.coopCards.querySelectorAll(".pc");
+    G.players.forEach((p, i) => {
+      const c = nodes[i];
+      trays[i].dom = {
+        card: c,
+        name: c.querySelector(".pcn"),
+        pts: c.querySelector(".pcp"),
+        hp: c.querySelector(".pchp"),
+        sh: c.querySelector(".pcsh"),
+        od: c.querySelector(".pco i"),
+        st: c.querySelector(".pcs"),
+        tray: c.querySelector(".pct"),
+        cache: {}
+      };
+    });
+  }
+  function put(d, k, node, v, prop) {
+    if (d.cache[k] === v) return;
+    d.cache[k] = v;
+    if (prop) node.style[prop] = v;
+    else node.textContent = v;
+  }
+  function pct(v) {
+    return Math.round(clamp(v, 0, 1) * 1e3) / 10 + "%";
+  }
+  function trayState(p, t) {
+    if (p.pendingMut > 0) {
+      if (!t.mut) {
+        t.mut = offerMutations(p);
+        t.until = G.time + MUT_T;
+        if (!t.mut.length) {
+          t.mut = null;
+          p.pendingMut--;
+          p.points++;
+          return trayState(p, t);
+        }
+      }
+      return "mut";
+    }
+    return p.points > 0 ? "pick" : "";
+  }
+  function trayPick(i, k) {
+    const p = G.players[i], t = trays[i];
+    if (!p || !t) return false;
+    if (t.mode === "mut" && t.mut && t.mut[k]) {
+      const m = t.mut[k];
+      takeMutation(p, m.id);
+      p.pendingMut = Math.max(0, p.pendingMut - 1);
+      t.mut = null;
+      t.key = "";
+      addText(p.x, p.y - p.r - 26, m.name.toUpperCase(), "#ffe27a", 16);
+      ring(p.x, p.y, 90, p.color, 0.45);
+      sound("buy");
+    } else if (t.mode === "pick" && t.ids[k]) {
+      const id = t.ids[k];
+      if (!buyNode(p, id)) {
+        sound("deny");
+        return false;
+      }
+      sound(NODE[id].cap ? "mut" : "buy");
+      ring(p.x, p.y, p.r + 26, NODE[id].path.color, 0.35);
+      t.key = "";
+    } else return false;
+    if (i === 0) G.build = buildInfo(p);
+    ui.renderDirty = true;
+    return true;
+  }
+  function renderTray(i, p, t, mode) {
+    const hints = PICK_HINTS[p.src] || PICK_HINTS.kbm;
+    let html = "";
+    if (mode === "mut") {
+      html = '<div class="pth">MUTATION <span class="ptt"></span></div>' + t.mut.map((m, k) => '<button class="ptc mut" data-pp="' + i + "," + k + '"><kbd>' + hints[k] + "</kbd>" + m.name + "</button>").join("");
+    } else if (mode === "pick") {
+      t.ids = quickPicks(p, 3);
+      if (!t.ids.length) return "";
+      html = '<div class="pth">LEVEL UP</div>' + t.ids.map((id, k) => {
+        const N = NODE[id], tier = N.cap ? "EVOLVE" : N.asc ? "ASCEND" : p.up[id] + 1 + "/" + N.def.max;
+        return '<button class="ptc" data-pp="' + i + "," + k + '" style="color:' + N.path.color + '"><kbd>' + hints[k] + "</kbd>" + N.def.name + "<i>" + tier + "</i></button>";
+      }).join("");
+    }
+    return html;
+  }
+  function updateCoopHud() {
+    if (!isLocalCoop() || !el.coopCards) return;
+    G.players.forEach((p, i) => {
+      const t = trays[i], d = t && t.dom;
+      if (!d) return;
+      const s = p.s;
+      put(d, "name", d.name, buildInfo(p).title);
+      put(d, "pts", d.pts, p.points > 0 ? "+" + p.points : "");
+      put(d, "hp", d.hp, pct(p.hp / s.maxHp), "width");
+      put(d, "sh", d.sh, s.maxShield > 0 ? pct(p.shield / s.maxShield) : "0%", "width");
+      const act = p.odT > 0;
+      put(d, "od", d.od, act ? pct(p.odT / OVERDRIVES[p.odKind].dur) : pct(p.od / 100), "width");
+      const odKey = p.src === "kbm" ? "Q" : p.src === "kb2" ? "Num Enter" : "Y";
+      const st = p.out ? "OUT · back after this wave" : p.down ? "DOWN · " + Math.ceil(p.downT) + "s" + (p.revT > 0 ? " · reviving " + Math.round(p.revT / REVIVE_T * 100) + "%" : " · get a teammate close") : act ? OVERDRIVES[p.odKind].name : p.od >= 100 ? OVERDRIVES[odPath(p)].name + " READY · " + odKey : "";
+      put(d, "st", d.st, st);
+      const cls = (p.down ? " down" : "") + (p.out ? " out" : "") + (p.od >= 100 && !act ? " odr" : "");
+      if (d.cache.cls !== cls) {
+        d.cache.cls = cls;
+        d.card.className = "pc" + cls;
+      }
+      const mode = trayState(p, t);
+      if (mode === "mut" && G.time >= t.until) {
+        t.mode = mode;
+        trayPick(i, 0);
+        return;
+      }
+      let spent = 0;
+      for (const k in p.up) spent += p.up[k];
+      const key = mode + ":" + p.points + ":" + spent + ":" + (t.mut ? t.mut.map((m) => m.id).join() : "");
+      if (key !== t.key) {
+        t.key = key;
+        t.mode = mode;
+        const html = mode ? renderTray(i, p, t, mode) : "";
+        if (html !== t.html) {
+          t.html = html;
+          d.tray.innerHTML = html;
+          markHudLayout();
+        }
+      }
+      if (mode === "mut") {
+        const tt = d.tray.querySelector(".ptt");
+        if (tt) tt.textContent = Math.max(0, Math.ceil(t.until - G.time)) + "s";
+      }
+    });
+  }
+  function trayInfo(i) {
+    const t = trays[i];
+    return t ? { mode: t.mode, ids: t.ids.slice(), mut: t.mut ? t.mut.map((m) => m.id) : null, until: t.until } : null;
+  }
+  function initCoop(d) {
+    deps2 = d;
+    el.coopSlots.addEventListener("click", (e) => {
+      const b = e.target.closest ? e.target.closest("button") : null;
+      if (!b) return;
+      if (b.dataset.join) joinSlot(b.dataset.join);
+      else if (b.dataset.leave !== void 0) leaveSlot(+b.dataset.leave);
+      else if (b.dataset.cyc) {
+        const [i, dd] = b.dataset.cyc.split(",");
+        cycleSlot(+i, +dd);
+      }
+    });
+    el.coopCards.addEventListener("click", (e) => {
+      const b = e.target.closest ? e.target.closest("[data-pp]") : null;
+      if (!b) return;
+      const [i, k] = b.dataset.pp.split(",");
+      trayPick(+i, +k);
+    });
+    $("btnCoopStart").addEventListener("click", (e) => {
+      e.preventDefault();
+      startCoop();
+    });
+    $("btnCoopBack").addEventListener("click", (e) => {
+      e.preventDefault();
+      closeLobby();
+    });
+  }
+
   // src/ui/input.js
   function mq(q) {
     try {
@@ -7604,6 +8374,11 @@ body.touch #btnSetBack kbd { display: none; }
     }
     const digit = c.indexOf("Digit") === 0 ? parseInt(c.charAt(5), 10) : -1;
     const st = ui.state;
+    if (st === "lobby") {
+      coopKey(c);
+      return;
+    }
+    if ((st === "play" || st === "upgrade" || st === "modpick") && coopKey(c)) return;
     if (st === "settings") {
       if (c === "Escape" || c === "KeyO") closeSettings();
       else if (c === "ArrowRight" || c === "Tab") settingsTab(1);
@@ -7619,13 +8394,19 @@ body.touch #btnSetBack kbd { display: none; }
       if (c === "Enter" || c === "Space") startGame();
       else if (digit >= 1 && digit <= CHASSIS.length && chassisOpen(CHASSIS[digit - 1].id)) setChassis(CHASSIS[digit - 1].id);
       else if (c === "KeyD") startDaily();
+      else if (c === "KeyC") openLobby();
       return;
     }
     if (st === "over") {
-      if (c === "Enter" || c === "KeyR") startGame();
+      if (c === "Enter" || c === "KeyR") restart();
       return;
     }
     if (st === "play") {
+      if (isLocalCoop()) {
+        if (c === "KeyP" || c === "Escape") pauseGame();
+        else if (c === "KeyF") toggleAuto();
+        return;
+      }
       input.last = "mouse";
       if (c === "Space" || c === "ShiftLeft" || c === "ShiftRight") input.dashQueued = true;
       else if (c === "KeyP" || c === "Escape") pauseGame();
@@ -7779,11 +8560,12 @@ body.touch #btnSetBack kbd { display: none; }
     el.ovOver.classList.toggle("show", ov === "over");
     el.ovMod.classList.toggle("show", ov === "mod");
     el.ovSettings.classList.toggle("show", ov === "settings");
+    el.ovCoop.classList.toggle("show", ov === "coop");
   }
   function setState(s) {
     ui.state = s;
     ui.renderDirty = true;
-    el.hud.classList.toggle("hidden", s === "menu");
+    el.hud.classList.toggle("hidden", s === "menu" || s === "lobby");
     refreshOptions();
   }
   function refreshOptions() {
@@ -7791,7 +8573,7 @@ body.touch #btnSetBack kbd { display: none; }
     el.sndWave.style.display = muted ? "none" : "";
     el.btnMute.style.opacity = muted ? "0.55" : "1";
     el.btnAuto.classList.toggle("on", opt.auto);
-    el.touchBtns.classList.toggle("hidden", !(opt.touchUI && ui.state === "play"));
+    el.touchBtns.classList.toggle("hidden", !(opt.touchUI && ui.state === "play" && !isLocalCoop()));
     document.body.classList.toggle("touch", opt.touchUI);
     ui.renderDirty = true;
     syncQuick();
@@ -7826,9 +8608,11 @@ body.touch #btnSetBack kbd { display: none; }
   function resumeClock() {
     ui.resetClock = true;
   }
-  function startGame(seed, daily) {
+  function startGame(seed, daily, coopChs) {
     initAudio();
-    newGame(daily ? dailyChassis(daily) : chassisId, seed, { diff: daily ? STANDARD : chosenDifficulty() });
+    if (!coopChs) endCoop();
+    if (coopChs) newGame(coopChs, seed, { diff: chosenDifficulty(), local: true });
+    else newGame(daily ? dailyChassis(daily) : chassisId, seed, { diff: daily ? STANDARD : chosenDifficulty() });
     G.daily = daily || "";
     G.modsOn = daily ? true : opt.modsOn;
     startRunMeta();
@@ -7838,7 +8622,14 @@ body.touch #btnSetBack kbd { display: none; }
     setState("play");
     resumeClock();
   }
+  function restart() {
+    if (coop.active && coop.last) {
+      coop.slots = coop.last.map((s) => Object.assign({}, s));
+      startCoop();
+    } else startGame();
+  }
   function toMenu() {
+    endCoop();
     resetInput();
     newGame(chassisId);
     G.banner = null;
@@ -7864,8 +8655,9 @@ body.touch #btnSetBack kbd { display: none; }
   function gameOver() {
     if (ui.state === "over") return;
     resetInput();
-    const dId = G.diff.id, best = loadBest(dId), newBest = G.score > best;
-    if (newBest) store(bestKey(dId), String(G.score));
+    const n = G.players.length, dId = G.diff.id, key = n > 1 ? "ff_best_coop" + n : bestKey(dId);
+    const best = parseInt(load(key) || "0", 10) || 0, newBest = G.score > best;
+    if (newBest) store(key, String(G.score));
     $("stScore").textContent = String(G.score);
     $("stWave").textContent = String(G.wave);
     $("stLevel").textContent = String(G.player.level);
@@ -7876,12 +8668,12 @@ body.touch #btnSetBack kbd { display: none; }
     el.overUnlock.textContent = uniq.length ? "Unlocked: " + uniq.map((id) => chassisById(id).name).join(", ") + " — pick it on the start screen" : "";
     const od = $("overDaily");
     if (G.daily) {
-      const key = dailyKey(G.daily), prev = parseInt(load(key) || "0", 10) || 0;
-      if (G.score > prev) store(key, String(G.score));
+      const key2 = dailyKey(G.daily), prev = parseInt(load(key2) || "0", 10) || 0;
+      if (G.score > prev) store(key2, String(G.score));
       od.textContent = "Daily run " + G.daily + " · " + (G.score > prev ? "new daily best!" : "daily best " + prev);
     } else od.textContent = "";
     const mc = mutCount(G.player);
-    const dTag = G.diff.id === "standard" ? "" : G.diff.name + " · ";
+    const dTag = (n > 1 ? "Co-op · " + n + " players · " : "") + (G.diff.id === "standard" ? "" : G.diff.name + " · ");
     $("overSub").textContent = dTag + (newBest ? "New best! " : "Best: " + best + " · ") + G.player.chassis.name + " → " + G.build.title + (mc ? " · " + mc + " mutation" + (mc > 1 ? "s" : "") : "");
     showOnly("over");
     setState("over");
@@ -7939,6 +8731,16 @@ body.touch #btnSetBack kbd { display: none; }
   }
   var upTab = 0;
   var upOpenedAt = 0;
+  var upP = 0;
+  function upPlayer() {
+    return G && G.players[upP] || G.player;
+  }
+  function setUpPlayer(i) {
+    if (G && G.players[i]) {
+      upP = i;
+      renderUpgrades();
+    }
+  }
   function setUpTab(i) {
     upTab = (i + PATHS.length) % PATHS.length;
     renderUpgrades();
@@ -7980,8 +8782,11 @@ body.touch #btnSetBack kbd { display: none; }
   }
   function renderUpgrades() {
     if (!G) return;
-    const p = G.player, s = p.s;
+    const p = upPlayer(), s = p.s;
     let html = "";
+    if (G.players.length > 1) {
+      el.upWho.innerHTML = G.players.map((q, i) => '<button class="who' + (i === upP ? " sel" : "") + '" data-who="' + i + '" style="--pc:' + q.color + '">P' + (i + 1) + (q.points > 0 ? " <b>+" + q.points + "</b>" : "") + "</button>").join("") + (worldRuns() ? "<span>The fight goes on</span>" : "");
+    } else el.upWho.innerHTML = "";
     for (let i = 0; i < PATHS.length; i++) {
       const T = PATHS[i];
       let avail = false;
@@ -8008,7 +8813,7 @@ body.touch #btnSetBack kbd { display: none; }
     html += "</div>";
     el.upNodes.innerHTML = html;
     el.upNodes.style.color = P.color;
-    html = "<h4>" + G.build.title + "</h4>" + statRow("Chassis", p.chassis.name) + statRow("Damage", Math.round(s.dmg) + (s.barrels > 1 ? " × " + s.barrels : "")) + statRow("Fire rate", s.fireRate.toFixed(1) + "/s") + statRow("Crit", Math.round(s.critChance * 100) + "% · ×" + s.critMult.toFixed(2)) + statRow("Integrity", s.maxHp + (s.maxShield ? " +" + s.maxShield + " sh" : "")) + statRow("Regen", s.regen.toFixed(1) + "/s") + statRow("Speed", String(Math.round(s.speed))) + statRow("Dash", s.dashCd.toFixed(1) + "s" + (s.dashMax > 1 ? " ×" + s.dashMax : "")) + statRow("XP bonus", "+" + Math.round((s.xpMult - 1) * 100) + "%");
+    html = "<h4>" + buildInfo(p).title + "</h4>" + statRow("Chassis", p.chassis.name) + statRow("Damage", Math.round(s.dmg) + (s.barrels > 1 ? " × " + s.barrels : "")) + statRow("Fire rate", s.fireRate.toFixed(1) + "/s") + statRow("Crit", Math.round(s.critChance * 100) + "% · ×" + s.critMult.toFixed(2)) + statRow("Integrity", s.maxHp + (s.maxShield ? " +" + s.maxShield + " sh" : "")) + statRow("Regen", s.regen.toFixed(1) + "/s") + statRow("Speed", String(Math.round(s.speed))) + statRow("Dash", s.dashCd.toFixed(1) + "s" + (s.dashMax > 1 ? " ×" + s.dashMax : "")) + statRow("XP bonus", "+" + Math.round((s.xpMult - 1) * 100) + "%");
     html += '<h4 class="gap">MUTATIONS</h4>';
     let any = false;
     for (const m of ALL_MUTS) if (p.mut[m.id]) {
@@ -8022,31 +8827,32 @@ body.touch #btnSetBack kbd { display: none; }
   function buyNodeUI(id) {
     if (ui.state !== "upgrade" || !NODE[id]) return;
     if (performance.now() - upOpenedAt < 380) return;
-    const p = G.player;
+    const p = upPlayer();
     if (!buyNode(p, id)) {
       sound("deny");
       return;
     }
-    G.build = buildInfo(p);
+    if (p === G.player) G.build = buildInfo(p);
     sound(NODE[id].cap ? "mut" : "buy");
     ui.renderDirty = true;
     renderUpgrades();
     updateHud();
   }
-  function openUpgrades() {
+  function openUpgrades(i) {
     if (ui.state !== "play" && ui.state !== "paused") return;
     if (G.dead) return;
-    resetInput();
+    upP = typeof i === "number" && G.players[i] ? i : 0;
+    if (!worldRuns()) resetInput();
     ui.quick = false;
     G.upWanted = false;
     G.menuT = G.player.pendingMut > 0 ? 0.25 : 0;
     upOpenedAt = performance.now();
-    const p = G.player;
+    const p = upPlayer();
     let ok = PATHS[upTab].nodes.concat(PATHS[upTab].caps, PATHS[upTab].asc).some((n) => nodeState(p, n.id) === "ok");
     if (!ok && p.points > 0) {
-      for (let i = 0; i < PATHS.length && !ok; i++) {
-        if (pathPoints(p, PATHS[i]) > 0 && PATHS[i].nodes.concat(PATHS[i].caps, PATHS[i].asc).some((n) => nodeState(p, n.id) === "ok")) {
-          upTab = i;
+      for (let i2 = 0; i2 < PATHS.length && !ok; i2++) {
+        if (pathPoints(p, PATHS[i2]) > 0 && PATHS[i2].nodes.concat(PATHS[i2].caps, PATHS[i2].asc).some((n) => nodeState(p, n.id) === "ok")) {
+          upTab = i2;
           ok = true;
         }
       }
@@ -8114,6 +8920,10 @@ body.touch #btnSetBack kbd { display: none; }
     if (p.points > 0) G.upWanted = true;
   }
   function onMenuDue() {
+    if (isLocalCoop()) {
+      G.upWanted = false;
+      return;
+    }
     if (G.player.pendingMut > 0) openMutation();
     else if (G.upWanted && G.player.points > 0) {
       if (opt.levelUp === "full") openUpgrades();
@@ -8182,7 +8992,8 @@ body.touch #btnSetBack kbd { display: none; }
   }
   function initMenus() {
     bind("btnPlay", () => startGame());
-    bind("btnRestart", () => startGame());
+    bind("btnRestart", restart);
+    bind("btnCoop", openLobby);
     bind("btnRestartP", () => startGame());
     bind("btnMenu", toMenu);
     bind("btnMenuP", toMenu);
@@ -8201,6 +9012,23 @@ body.touch #btnSetBack kbd { display: none; }
     bind("btnMute", toggleMute);
     bind("btnSettings", () => openSettings("menu"));
     bind("btnSettingsP", () => openSettings("paused"));
+    initCoop({
+      startGame,
+      showOnly,
+      setState,
+      pauseGame,
+      resumeGame,
+      openUpgrades,
+      toMenu,
+      pickSectorMod,
+      restart,
+      modOffer: () => modOffer,
+      chassisId: () => chassisId
+    });
+    el.upWho.addEventListener("click", (e) => {
+      const b = e.target.closest ? e.target.closest("[data-who]") : null;
+      if (b) setUpPlayer(+b.dataset.who);
+    });
     initSettingsUI({
       refreshOptions,
       showOnly,
@@ -8909,6 +9737,24 @@ body.touch #btnSetBack kbd { display: none; }
   }
 
   // src/render/player.js
+  function drawTag(G2, p) {
+    if (G2.players.length < 2) return;
+    const ctx = gfx.ctx, x = p.x, y = p.y, r = p.r;
+    ctx.globalAlpha = p.down ? 0.5 : 0.85;
+    ctx.strokeStyle = p.color;
+    ctx.lineWidth = 2.5;
+    circle(x, y, r + 5);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = p.color;
+    ctx.font = "900 12px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.strokeStyle = "rgba(4,16,26,.85)";
+    ctx.lineWidth = 3;
+    ctx.strokeText("P" + (p.i + 1), x, y + r + 9);
+    ctx.fillText("P" + (p.i + 1), x, y + r + 9);
+  }
   function drawDowned(G2, p) {
     const ctx = gfx.ctx, x = p.x, y = p.y, r = p.r;
     ctx.globalAlpha = 0.35 + 0.1 * Math.sin(G2.time * 6);
@@ -8919,6 +9765,12 @@ body.touch #btnSetBack kbd { display: none; }
     ctx.beginPath();
     ctx.arc(x, y, r + 8, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(p.downT / 15, 0, 1));
     ctx.stroke();
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = "#ffd0d0";
+    ctx.font = "800 10px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(p.revT > 0 ? "REVIVING" : "HELP", x, y - r - 16);
     if (p.revT > 0) {
       ctx.globalAlpha = 0.95;
       ctx.strokeStyle = "#8dffc4";
@@ -9348,6 +10200,43 @@ body.touch #btnSetBack kbd { display: none; }
   }
 
   // src/render/overlay.js
+  function drawTeamArrows(G2) {
+    if (G2.players.length < 2) return;
+    const ctx = gfx.ctx, W = view.W, H = view.H, VS = view.VS, S = view.SAFE, m = 30;
+    for (const p of G2.players) {
+      if (p.out) continue;
+      const sx = (p.x - cam.x) * VS + W / 2, sy = (p.y - cam.y) * VS + H / 2;
+      if (sx > -p.r && sx < W + p.r && sy > Math.max(-p.r, view.hudBottom - p.r) && sy < H + p.r) continue;
+      const a2 = Math.atan2(sy - H / 2, sx - W / 2);
+      const px = clamp(sx, m + S.l, W - m - S.r), py = clamp(sy, Math.max(m + S.t, view.hudBottom + 20), H - m - S.b);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.globalAlpha = 0.95;
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = "#04101a";
+      ctx.lineWidth = 2;
+      ctx.save();
+      ctx.rotate(a2);
+      ctx.beginPath();
+      ctx.moveTo(18, 0);
+      ctx.lineTo(2, -11);
+      ctx.lineTo(2, 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      circle(0, 0, 11);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#04101a";
+      ctx.font = "900 10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(p.i + 1), 0, 1);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
   function drawStick(st, hintX, col) {
     const ctx = gfx.ctx, hy = view.H - 110 - view.SAFE.b;
     if (!st) {
@@ -9447,7 +10336,13 @@ body.touch #btnSetBack kbd { display: none; }
       ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 1;
     }
-    const low = p.hp / p.s.maxHp < 0.3 && !G2.dead ? 0.16 + 0.1 * Math.sin(G2.time * 6) : 0;
+    drawTeamArrows(G2);
+    let hpF = p.hp / p.s.maxHp;
+    if (G2.players.length > 1) {
+      hpF = 1;
+      for (const q of G2.players) if (!q.down && !q.out) hpF = Math.min(hpF, q.hp / q.s.maxHp);
+    }
+    const low = hpF < 0.3 && !G2.dead ? 0.16 + 0.1 * Math.sin(G2.time * 6) : 0;
     const v = Math.max(low, G2.flash * 0.9 * opt.flashK);
     if (v > 0.01) drawVignette(clamp(v, 0, 0.6));
     if (bossUp) {
@@ -9492,7 +10387,7 @@ body.touch #btnSetBack kbd { display: none; }
       }
       ctx.globalAlpha = 1;
     }
-    if (opt.touchUI && playing) {
+    if (opt.touchUI && playing && G2.players.length < 2) {
       drawStick(input.move, W * 0.2, "#bfeaff");
       drawStick(input.aim, W * 0.8, "#ffd9a8");
     }
@@ -9559,6 +10454,7 @@ body.touch #btnSetBack kbd { display: none; }
       if (!G2.dead) {
         for (const p of G2.players) {
           if (p.out) continue;
+          drawTag(G2, p);
           if (p.down) {
             drawDowned(G2, p);
             continue;
@@ -9723,7 +10619,9 @@ body.touch #btnSetBack kbd { display: none; }
   var lastT = 0;
   var acc = 0;
   function tick(dt) {
-    if (ui.state === "play") {
+    pollCoop(dt);
+    const running = () => ui.state === "play" || ui.state === "upgrade" && worldRuns();
+    if (running()) {
       G.hitStopCd = Math.max(0, G.hitStopCd - dt);
       if (G.hitStop > 0) G.hitStop -= dt;
       else {
@@ -9734,7 +10632,7 @@ body.touch #btnSetBack kbd { display: none; }
         }
         acc += sdt;
         let n = 0;
-        while (acc >= STEP && n < MAX_STEPS && ui.state === "play") {
+        while (acc >= STEP && n < MAX_STEPS && running()) {
           step(STEP);
           acc -= STEP;
           n++;
@@ -9749,7 +10647,10 @@ body.touch #btnSetBack kbd { display: none; }
       render(G, Math.min(1, acc / STEP), false);
       ui.renderDirty = false;
     }
-    if (ui.state !== "menu") updateHud();
+    if (ui.state !== "menu" && ui.state !== "lobby") {
+      updateHud();
+      updateCoopHud();
+    }
   }
   function frame(t) {
     requestAnimationFrame(frame);
@@ -9820,6 +10721,11 @@ body.touch #btnSetBack kbd { display: none; }
       toggleFullscreen,
       chosenDifficulty,
       difficultyRecord,
+      coop,
+      trayInfo,
+      trayPick,
+      joinSlot,
+      startCoop,
       triggerOD,
       odPath,
       OVERDRIVES,

@@ -11,6 +11,8 @@ export const REVIVE_T = 2;         // a teammate within reach this long revives 
 export const REVIVE_R = 60;        // reach: the gap between the two hulls, px
 export const REVIVE_HP = 0.4;      // revived (or returned at a wave clear) with this share of integrity
 export const MP_SPAWN_R = 760;     // in co-op, enemies arrive this far from a player, whatever anyone's screen size
+export const LEASH_R = 440;        // local co-op: how far a player may stray from the team's middle (one shared screen)
+export const COLORS = ['#6cf0ff', '#ffb347', '#8dffc4', '#ff8ad8'];   // player 1-4
 
 // Enemy HP, wave size and boss HP grow with each extra player. Bigger waves drop more XP, and every team level
 // gives each player a point, so the team's level curve stretches by the wave-size factor: each player levels
@@ -85,6 +87,25 @@ export function updateDowned(dt) {
       p.downT -= dt;
       if (p.downT <= 0) { p.down = false; p.out = true; p.downT = 0; p.revT = 0; emit('playerOut', p); }
     }
+  }
+}
+// Local co-op shares one screen: a player more than LEASH_R from the middle of the players who are up is drawn
+// back softly, and loses the part of their speed that carries them further out.
+export function leash(dt) {
+  const ps = G.players;
+  let n = 0, cx = 0, cy = 0;
+  for (const p of ps) if (isUp(p)) { cx += p.x; cy += p.y; n++; }
+  if (n < 2) return;
+  cx /= n; cy /= n;
+  const k = Math.min(1, 8 * dt);
+  for (const p of ps) {
+    if (!isUp(p)) continue;
+    const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy);
+    if (d <= LEASH_R) continue;
+    const ux = dx / d, uy = dy / d, over = d - LEASH_R;
+    p.x -= ux * over * k; p.y -= uy * over * k;
+    const vr = p.vx * ux + p.vy * uy;
+    if (vr > 0) { p.vx -= ux * vr; p.vy -= uy * vr; }
   }
 }
 // At a wave clear everyone downed or out comes back.

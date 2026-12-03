@@ -31,6 +31,8 @@ export const SETTINGS = [
     help: 'Auto: on with touch controls, off with a mouse.' },
   { id: 'modsOn', section: 'Gameplay', label: 'Sector modifiers', type: 'toggle', def: true, nextRun: true,
     help: 'Choose a risk-for-reward modifier at the start of each sector. Daily runs always use them.' },
+  { id: 'coopPause', section: 'Gameplay', label: 'Co-op: pause for the upgrade tree', type: 'toggle', def: false,
+    help: 'Off: the fight goes on while one player browses their tree (quick picks never pause).' },
   { id: 'touch', section: 'Controls', label: 'Touch controls', type: 'choice', def: 'auto',
     values: [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']],
     help: 'Auto follows whichever you use: touch or mouse.' },
