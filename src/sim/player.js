@@ -78,7 +78,10 @@ export function updatePlayer(dt, p) {
   if (input.aim && input.aim.mag > 0.18) {
     p.aim = Math.atan2(input.aim.vy, input.aim.vx); firing = true;
   } else if (input.last === 'pad') {
-    firing = !!input.fire;     // another player (gamepad, bot, network): aim comes from input.aim
+    // a player with their own input record (gamepad, second keyboard, bot, network): input.aim above is a
+    // stick that fires; input.look turns the gun without firing (a mouse), input.fire fires along it
+    if (input.look && (input.look.vx || input.look.vy)) p.aim = Math.atan2(input.look.vy, input.look.vx);
+    firing = !!input.fire;
   } else if (input.last === 'touch' && opt.touchUI) {
     if (opt.auto) {
       const tgt = nearestEnemy(p.x, p.y, 640);

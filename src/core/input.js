@@ -17,7 +17,7 @@ export const input = {
   move: null, aim: null, dashQueued: false, odQueued: false
 };
 export function newInput() {
-  return { keys: {}, mouseX: 0, mouseY: 0, mouseDown: false, last: 'pad', move: null, aim: null, fire: false, dashQueued: false, odQueued: false };
+  return { keys: {}, mouseX: 0, mouseY: 0, mouseDown: false, last: 'pad', move: null, aim: null, look: null, fire: false, dashQueued: false, odQueued: false };
 }
 export function newOpt() { return { touchUI: false, auto: false, deadzone: MOVE_DZ }; }
 export function resetInput() {

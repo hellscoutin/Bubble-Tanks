@@ -4,6 +4,16 @@ import { gfx, circle, orb } from './gfx.js';
 import { clamp, TAU } from '../core/math.js';
 import { PATHS } from '../data/paths.js';
 
+// Co-op: a ring in the player's colour under the tank and their number below it.
+export function drawTag(G, p) {
+  if (G.players.length < 2) return;
+  const ctx = gfx.ctx, x = p.x, y = p.y, r = p.r;
+  ctx.globalAlpha = p.down ? 0.5 : 0.85; ctx.strokeStyle = p.color; ctx.lineWidth = 2.5;
+  circle(x, y, r + 5); ctx.stroke();
+  ctx.globalAlpha = 1; ctx.fillStyle = p.color; ctx.font = '900 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.strokeStyle = 'rgba(4,16,26,.85)'; ctx.lineWidth = 3;
+  ctx.strokeText('P' + (p.i + 1), x, y + r + 9); ctx.fillText('P' + (p.i + 1), x, y + r + 9);
+}
 // A co-op player who is down: a faint bubble with the revive ring filling and the bubble's own timer.
 export function drawDowned(G, p) {
   const ctx = gfx.ctx, x = p.x, y = p.y, r = p.r;
@@ -11,6 +21,8 @@ export function drawDowned(G, p) {
   orb(x, y, r, p.chassis.color, '#ffffff', 0.5);
   ctx.globalAlpha = 0.6; ctx.strokeStyle = '#ff8a8a'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(x, y, r + 8, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(p.downT / 15, 0, 1)); ctx.stroke();
+  ctx.globalAlpha = 0.9; ctx.fillStyle = '#ffd0d0'; ctx.font = '800 10px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(p.revT > 0 ? 'REVIVING' : 'HELP', x, y - r - 16);
   if (p.revT > 0) {
     ctx.globalAlpha = 0.95; ctx.strokeStyle = '#8dffc4'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(x, y, r + 14, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(p.revT / 2, 0, 1)); ctx.stroke();

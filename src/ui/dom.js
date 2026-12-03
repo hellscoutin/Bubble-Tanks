@@ -7,11 +7,11 @@ export function initDom() {
     'touchBtns', 'btnDash', 'btnAuto', 'sndWave', 'btnMute', 'ovStart', 'ovPause', 'ovUp', 'ovMut', 'ovOver',
     'upTabs', 'upNodes', 'upSide', 'upPts', 'mutGrid', 'chassisGrid', 'bestLine',
     'quick', 'quickCards', 'quickPts', 'btnMutReroll', 'odBar', 'odFill', 'odTxt', 'status', 'btnOD', 'btnODT',
-    'ovMod', 'modGrid', 'modTitle', 'btnDaily', 'dailyLine', 'diffLine', 'ovSettings', 'setTabs', 'setBody', 'btnSetResetSec', 'btnSetResetAll'];
+    'ovMod', 'modGrid', 'modTitle', 'btnDaily', 'dailyLine', 'diffLine', 'ovCoop', 'coopSlots', 'btnCoopStart', 'coopCards', 'upWho', 'hpBar', 'ovSettings', 'setTabs', 'setBody', 'btnSetResetSec', 'btnSetResetAll'];
   for (const id of ids) el[id] = $(id);
 }
 
-// state: menu | play | paused | upgrade | mutate | over
+// state: menu | lobby | play | paused | upgrade | mutate | modpick | settings | over
 export const ui = {
   state: 'menu',
   renderDirty: true,   // outside play the scene is only redrawn when something changed

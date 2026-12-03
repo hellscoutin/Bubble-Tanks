@@ -4,7 +4,7 @@
 import { gfx } from './gfx.js';
 import { drawBackground } from './background.js';
 import { setCull, drawArena, drawHazards, drawPickups, drawParts, drawTelegraphs, drawEnemies, drawAllies, drawBullets, drawTexts, drawEHazards, squashAround } from './world.js';
-import { drawPlayer, drawDowned } from './player.js';
+import { drawPlayer, drawDowned, drawTag } from './player.js';
 import { drawOverlay } from './overlay.js';
 import { view, cam } from '../core/view.js';
 
@@ -50,6 +50,7 @@ export function render(G, alpha, playing) {
     if (!G.dead) {
       for (const p of G.players) {
         if (p.out) continue;
+        drawTag(G, p);
         if (p.down) { drawDowned(G, p); continue; }
         const sq = p.sqK > 0.01 ? p.sqK * Math.cos((G.time - p.sqT0) * 22) : 0;
         if (sq) squashAround(ctx, p.x, p.y, p.sqA, sq);

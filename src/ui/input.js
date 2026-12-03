@@ -1,7 +1,8 @@
 // Keyboard, mouse and touch wiring, plus the input options (touch controls, auto-fire) and their detection.
 import { el, ui } from './dom.js';
 import { startGame, pauseGame, resumeGame, openUpgrades, pickMutation, mutOffer, refreshOptions, toggleMute,
-  setChassis, setUpTab, getUpTab, quickOpen, quickBuy, hideQuick, rerollMutation, startDaily, modOffer, pickSectorMod } from './menus.js';
+  setChassis, setUpTab, getUpTab, quickOpen, quickBuy, hideQuick, rerollMutation, startDaily, modOffer, pickSectorMod, restart } from './menus.js';
+import { coopKey, isLocalCoop, openLobby } from './coop.js';
 import { chassisOpen } from './meta.js';
 import { openSettings, closeSettings, settingsTab, applyAllSettings } from './settings.js';
 import { initSettings, getSetting, setSetting } from '../core/settings.js';
@@ -49,6 +50,9 @@ function onKey(e, down) {
   if (c === 'KeyM') { toggleMute(); return; }
   const digit = c.indexOf('Digit') === 0 ? parseInt(c.charAt(5), 10) : -1;
   const st = ui.state;
+  if (st === 'lobby') { coopKey(c); return; }
+  // local co-op: each player's own keys (dash, overdrive, picks, tree) come first
+  if ((st === 'play' || st === 'upgrade' || st === 'modpick') && coopKey(c)) return;
   if (st === 'settings') {
     if (c === 'Escape' || c === 'KeyO') closeSettings();
     else if (c === 'ArrowRight' || c === 'Tab') settingsTab(1);
@@ -64,10 +68,12 @@ function onKey(e, down) {
     if (c === 'Enter' || c === 'Space') startGame();
     else if (digit >= 1 && digit <= CHASSIS.length && chassisOpen(CHASSIS[digit - 1].id)) setChassis(CHASSIS[digit - 1].id);
     else if (c === 'KeyD') startDaily();
+    else if (c === 'KeyC') openLobby();
     return;
   }
-  if (st === 'over') { if (c === 'Enter' || c === 'KeyR') startGame(); return; }
+  if (st === 'over') { if (c === 'Enter' || c === 'KeyR') restart(); return; }
   if (st === 'play') {
+    if (isLocalCoop()) { if (c === 'KeyP' || c === 'Escape') pauseGame(); else if (c === 'KeyF') toggleAuto(); return; }
     input.last = 'mouse';
     if (c === 'Space' || c === 'ShiftLeft' || c === 'ShiftRight') input.dashQueued = true;
     else if (c === 'KeyP' || c === 'Escape') pauseGame();

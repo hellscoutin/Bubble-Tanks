@@ -25,6 +25,11 @@ paths, with evolutions, mutations, fusions and eight chassis. Plays with mouse a
   speed, time between spawns, wave size, boss HP). The score multiplier follows from those values (Chill ×0.6,
   Veteran ×1.5), so easier settings never score more. Bests are kept per difficulty; daily runs are always
   Standard.
+- **Local co-op:** 2-4 players on one screen (CO-OP on the start screen, or C). Join with keyboard + mouse
+  (WASD, mouse, Space dash, Q overdrive, 1-3 picks), a second keyboard layout (arrows, numpad aims and fires,
+  Right Ctrl dash, Numpad Enter overdrive, Numpad / * − picks) or gamepads (sticks, RB dash, Y overdrive, D-pad
+  picks, Start pause). Shared XP with personal upgrades, per-player cards and upgrade trays that never pause the
+  fight, downed bubbles a teammate revives, a camera that zooms to keep everyone in view. Touch is for solo play.
 - **Settings:** one screen (start menu, pause menu, or O) with tabs for gameplay, controls, audio, feedback,
   display and progress; saved in the browser, with per-section and full reset.
 - **Feel:** squash and wobble on impacts, trauma-based screen shake with a directional kick (FULL / LOW / OFF;
@@ -63,11 +68,11 @@ src/
     players.js   the players in a run (G.players, 1-4), shared team XP, downed / revive, co-op scaling
   render/        canvas drawing (background cache, world layers, player, overlay, interpolation)
   fx/            event-bus listeners: Web Audio synth and feedback (particles, hit-stop, shake, vibration)
-  ui/            DOM HUD, menus, input wiring, styles, HTML template
+  ui/            DOM HUD, menus, input wiring, local co-op (lobby, input sources, player cards), styles, HTML template
   meta/          daily-run seeding and chassis-unlock rules (pure)
   assets/        PWA icons; sw.js is the service-worker template
 test/            units, settings, difficulty, stats parity against the original recalc(), content / systems / stretch
-                 scenarios, co-op simulation, smoke test
+                 scenarios, co-op simulation, local co-op input / zoom / leash, smoke test
 build.mjs        esbuild bundle + inline into the HTML template; writes manifest, versioned sw.js and icons
 ```
 

@@ -32,8 +32,10 @@ export function updateHud() {
   setW('sh', el.shFill, s.maxShield > 0 ? clamp(p.shield / s.maxShield, 0, 1) * 100 : 0);
   setTxt('hpt', el.hpTxt, Math.ceil(p.hp) + ' / ' + s.maxHp + (p.shield >= 1 ? '  +' + Math.floor(p.shield) : ''));
   setW('xp', el.xpFill, clamp(p.xp / p.xpNext, 0, 1) * 100);
-  setTxt('lvl', el.lvlLbl, 'LV ' + p.level);
-  if (cache.bname !== G.build.title) { cache.bname = G.build.title; el.buildName.textContent = G.build.title; el.buildName.style.color = G.build.color; }
+  const team = G.players.length > 1;
+  setTxt('lvl', el.lvlLbl, (team ? 'TEAM LV ' : 'LV ') + p.level);
+  const bname = team ? 'CO-OP · ' + G.players.length + ' PLAYERS' : G.build.title;
+  if (cache.bname !== bname) { cache.bname = bname; el.buildName.textContent = bname; el.buildName.style.color = team ? '#cfe8ff' : G.build.color; }
   let key = mutCount(p) + ':';
   for (let i = 0; i < PATHS.length; i++) key += pathPoints(p, PATHS[i]) + ',';
   if (cache.chips !== key) {

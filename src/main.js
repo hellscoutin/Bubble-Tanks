@@ -8,6 +8,7 @@ import { updateHud, markHudLayout } from './ui/hud.js';
 import { initMenus, refreshOptions, chassisId, startGame, pauseGame, resumeGame, toMenu, openUpgrades, pickMutation,
   buyNodeUI, setChassis } from './ui/menus.js';
 import { initInput, initOptions } from './ui/input.js';
+import { pollCoop, updateCoopHud, worldRuns, coop, trayInfo, trayPick, joinSlot, startCoop } from './ui/coop.js';
 import { openModPicker, pickSectorMod, startDaily } from './ui/menus.js';
 import { initMeta, meta, checkUnlocks } from './ui/meta.js';
 import { chooseSectorMod } from './sim/waves.js';
@@ -39,7 +40,10 @@ import { view } from './core/view.js';
 let lastT = 0, acc = 0;
 
 export function tick(dt) {
-  if (ui.state === 'play') {
+  pollCoop(dt);    // gamepads every frame (lobby joins, co-op input); a no-op outside co-op
+  // in local co-op the world keeps running while one player is in the upgrade tree (unless set to pause)
+  const running = () => ui.state === 'play' || (ui.state === 'upgrade' && worldRuns());
+  if (running()) {
     G.hitStopCd = Math.max(0, G.hitStopCd - dt);
     if (G.hitStop > 0) G.hitStop -= dt;
     else {
@@ -48,7 +52,7 @@ export function tick(dt) {
       acc += sdt;
       let n = 0;
       // a step can open a menu (level-up, mutation, game over): stop stepping as soon as play ends
-      while (acc >= STEP && n < MAX_STEPS && ui.state === 'play') { step(STEP); acc -= STEP; n++; }
+      while (acc >= STEP && n < MAX_STEPS && running()) { step(STEP); acc -= STEP; n++; }
       if (G.waveState === 'modwait' && !G.dead && ui.state === 'play') openModPicker();
       if (n >= MAX_STEPS && acc > STEP) acc = STEP;  // drop a backlog rather than spiral
     }
@@ -59,7 +63,7 @@ export function tick(dt) {
     render(G, Math.min(1, acc / STEP), false);
     ui.renderDirty = false;
   }
-  if (ui.state !== 'menu') updateHud();
+  if (ui.state !== 'menu' && ui.state !== 'lobby') { updateHud(); updateCoopHud(); }
 }
 
 function frame(t) {
@@ -92,6 +96,7 @@ if (location.hash.indexOf('debug') >= 0) {
     step, tick, render: () => render(G, 1, ui.state === 'play'), newGame,
     gainXp, startWave, hurtPlayer, spawnEnemy, spawnShot, dropPickup, applyRecalc, buildInfo,
     getSetting, setSetting, resetSettings, openSettings, closeSettings, toggleFullscreen, chosenDifficulty, difficultyRecord,
+    coop, trayInfo, trayPick, joinSlot, startCoop,
     triggerOD, odPath, OVERDRIVES, chooseSectorMod, pickSectorMod, openModPicker, startDaily, utcDate, dailySeed, dailyChassis, meta, checkUnlocks,
     startGame, pauseGame, resumeGame, toMenu, openUpgrades, pickMutation, buyNode: buyNodeUI, setChassis, el
   };

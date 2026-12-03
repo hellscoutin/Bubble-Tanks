@@ -18,7 +18,7 @@
   <div id="hudL">
     <div class="lbl" id="waveLbl">SECTOR 1 · WAVE 1</div>
     <div class="bar thin"><i id="waveFill"></i></div>
-    <div class="bar"><i id="hpFill"></i><i id="shFill"></i><span id="hpTxt">100 / 100</span></div>
+    <div class="bar" id="hpBar"><i id="hpFill"></i><i id="shFill"></i><span id="hpTxt">100 / 100</span></div>
     <div class="bar mid"><i id="xpFill"></i></div>
     <div class="bar mid od" id="odBar"><i id="odFill"></i><span id="odTxt">OVERDRIVE</span></div>
     <div id="build"><span id="buildName">SCOUT MK I</span><span class="lbl" id="lvlLbl">LV 1</span></div>
@@ -39,6 +39,8 @@
   <div id="quickCards"></div>
 </div>
 
+<div id="coopCards"></div>
+
 <div id="touchBtns" class="hidden">
   <button class="tbtn small od" id="btnODT">OD</button>
   <button class="tbtn small" id="btnAuto">AUTO</button>
@@ -51,7 +53,7 @@
     <div class="sub">Pop hostiles, drink their energy and evolve your craft. 8 chassis · 8 upgrade paths · 16 evolutions · 21 mutations.</div>
     <div class="secT">CHOOSE YOUR CHASSIS</div>
     <div id="chassisGrid"></div>
-    <div id="startRow"><button class="btn" id="btnPlay">DIVE IN</button><button class="btn daily" id="btnDaily">DAILY RUN</button><button class="btn alt" id="btnSettings">SETTINGS</button></div>
+    <div id="startRow"><button class="btn" id="btnPlay">DIVE IN</button><button class="btn daily" id="btnDaily">DAILY RUN</button><button class="btn alt" id="btnCoop">CO-OP</button><button class="btn alt" id="btnSettings">SETTINGS</button></div>
     <button class="diffChip" id="diffLine" title="Change difficulty in Settings"></button>
     <div class="sub" id="dailyLine"></div>
     <div class="keys">
@@ -75,7 +77,7 @@
 
 <div class="ov" id="ovUp">
   <div class="panel wide">
-    <div id="upHead"><h2>EVOLVE</h2><div id="upPts">0 POINTS</div></div>
+    <div id="upHead"><h2>EVOLVE</h2><div id="upWho"></div><div id="upPts">0 POINTS</div></div>
     <div id="upTabs"></div>
     <div id="upBody">
       <div id="upNodes"></div>
@@ -104,6 +106,19 @@
     <div id="setTabs" role="tablist"></div>
     <div id="setBody"></div>
     <div id="setFoot"><button class="btn alt" id="btnSetResetSec">RESET SECTION</button><button class="btn alt" id="btnSetResetAll">RESET ALL TO DEFAULTS</button></div>
+  </div>
+</div>
+
+<div class="ov" id="ovCoop">
+  <div class="panel wide coopP">
+    <div id="coopHead"><h2>LOCAL CO-OP</h2><button class="btn alt" id="btnCoopBack">BACK <kbd>Esc</kbd></button></div>
+    <div class="sub">2-4 players on this screen. Press a button to join, choose a chassis each, then start. XP is shared and
+      every player spends their own points; a teammate close by for 2 s revives anyone who goes down. Touch controls are for solo play.</div>
+    <div id="coopSlots"></div>
+    <div class="sub coopKeys"><b>Keyboard + mouse</b> WASD · mouse · Space dash · Q overdrive · 1-3 picks ·
+      <b>Second keyboard</b> arrows · numpad aims and fires · Right Ctrl dash · Numpad Enter overdrive · Numpad / * − picks ·
+      <b>Gamepad</b> sticks · RB dash · Y overdrive · D-pad picks · Start pause</div>
+    <button class="btn" id="btnCoopStart" disabled>START (2+ PLAYERS)</button>
   </div>
 </div>
 
