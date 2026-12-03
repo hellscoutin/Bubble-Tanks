@@ -138,7 +138,7 @@ export function dropPickup(kind, x, y, val, vx, vy) {
   }
   // repair orbs are ignored at full integrity, so they and prisms expire instead of piling up across waves
   const life = kind === 'heal' ? 18 : kind === 'prism' ? 25 : Infinity;
-  G.pickups.push({ kind, x, y, px: x, py: y, vx, vy, val, t: rand(0, TAU), life, vac: false, dead: false });
+  G.pickups.push({ kind, x, y, px: x, py: y, vx, vy, val, t: rand(0, TAU), life, vac: false, dead: false, nid: G.nid = (G.nid + 1) & 0xffff });
 }
 
 /* ---------- area damage ---------- */
@@ -203,6 +203,7 @@ export function hurtPlayer(dmg, sx, sy, p) {
   if (p.shield > 0) { absorbed = Math.min(p.shield, dmg); p.shield -= absorbed; dmg -= absorbed; }
   if (dmg > 0) { p.hp -= dmg; p.hurtFlash = 0.3; }
   p.sqK = 0.28; p.sqT0 = G.time; if (sx !== undefined) p.sqA = Math.atan2(p.y - sy, p.x - sx);
+  G.lastHurt = p;                       // who, for listeners (the bus carries five arguments)
   emit('playerHurt', taken, dmg, absorbed, sx, sy);
   const hs = p.active.onHurt;
   for (let i = 0; i < hs.length; i++) hs[i].onHurt(p, dmg, absorbed);
@@ -246,6 +247,7 @@ export function spawnShot(kind, x, y, a, speed, r, dmg, pierce, life, col, extra
   b.kind = kind; b.x = x; b.y = y; b.px = x; b.py = y; b.vx = Math.cos(a) * speed; b.vy = Math.sin(a) * speed;
   b.r = r; b.dmg = dmg; b.pierce = pierce; b.knock = 50; b.cluster = 0; b.life = life; b.hit.length = 0; b.dead = false;
   b.target = null; b.bounce = 0; b.surge = false; b.split = false; b.rail = false; b.col = col; b.fxAcc = 0; b.barb = false; b.owner = 0;
+  b.nid = G.nid = (G.nid + 1) & 0xffff;      // a network id, so online clients can follow it between snapshots
   if (extra) {
     for (const k in extra) {
       if (k === 'hit') { const h = extra.hit; for (let i = 0; i < h.length; i++) b.hit.push(h[i]); }
@@ -264,6 +266,7 @@ export function enemyShoot(e, a, speed, dmg, r, heavy) {
   b.x = e.x + Math.cos(a) * e.r; b.y = e.y + Math.sin(a) * e.r; b.px = b.x; b.py = b.y;
   b.vx = Math.cos(a) * speed; b.vy = Math.sin(a) * speed; b.r = r || 6; b.dmg = dmg; b.life = 4.2 / s.ebSpeed; b.dead = false;
   b.heavy = !!heavy;
+  b.nid = G.nid = (G.nid + 1) & 0xffff;
   G.ebullets.push(b);
   return b;
 }
@@ -272,6 +275,7 @@ export function addHazard(h) {
   if (G.hazards.length > HAZARD_CAP && h.kind !== 'lure' && h.kind !== 'shell') return null;
   h.dead = false;
   if (h.owner === undefined) h.owner = 0;
+  h.nid = G.nid = (G.nid + 1) & 0xffff;
   G.hazards.push(h);
   return h;
 }

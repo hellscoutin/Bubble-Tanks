@@ -27,7 +27,8 @@ export function newPlayer(ch, i) {
     mercy: 0, px: 0, py: 0, dashMove: false, ghostAcc: 0, stormAcc: 0,
     od: 0, odT: 0, odKind: '', odStep: 0, sqK: 0, sqA: 0, sqT0: 0,
     i: i || 0, input: null, opt: null, active: null, pendingMut: ch.mut ? 1 : 0,
-    down: false, out: false, downT: 0, revT: 0, tetherK: 1, lure: null
+    down: false, out: false, downT: 0, revT: 0, tetherK: 1, lure: null,
+    ghost: false, gone: false, ghostT: 0, ghostHp: 0, ghostOut: false, joining: false
   };
   recalc(p);
   p.hp = p.s.maxHp; p.charges = p.s.dashMax; p.shield = p.s.maxShield;
@@ -91,7 +92,7 @@ export function buyNode(p, id) {
   if (id === 'film' || id === 'scrap') p.shield = p.s.maxShield;
   if (id === 'phoenix') p.phoenixReady = true;
   if (id === 'phase') p.charges = p.s.dashMax;
-  if (NODE[id].cap || NODE[id].asc) emit('evolve', id);
+  if (NODE[id].cap || NODE[id].asc) emit('evolve', id, p);
   return true;
 }
 

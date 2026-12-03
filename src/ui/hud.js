@@ -34,7 +34,7 @@ export function updateHud() {
   setW('xp', el.xpFill, clamp(p.xp / p.xpNext, 0, 1) * 100);
   const team = G.players.length > 1;
   setTxt('lvl', el.lvlLbl, (team ? 'TEAM LV ' : 'LV ') + p.level);
-  const bname = team ? 'CO-OP · ' + G.players.length + ' PLAYERS' : G.build.title;
+  const bname = team ? (G.online ? 'ONLINE · ' : 'CO-OP · ') + G.players.length + ' PLAYERS' : G.build.title;
   if (cache.bname !== bname) { cache.bname = bname; el.buildName.textContent = bname; el.buildName.style.color = team ? '#cfe8ff' : G.build.color; }
   let key = mutCount(p) + ':';
   for (let i = 0; i < PATHS.length; i++) key += pathPoints(p, PATHS[i]) + ',';

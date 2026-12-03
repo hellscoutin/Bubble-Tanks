@@ -9,6 +9,7 @@ import { buyNode, buildInfo, offerMutations, takeMutation } from '../sim/progres
 import { quickPicks } from '../sim/preview.js';
 import { odPath, OVERDRIVES } from '../sim/overdrive.js';
 import { NODE } from '../data/paths.js';
+import { MUT_BY_ID as ALL_MUT } from '../data/mutations.js';
 import { CHASSIS, chassisById } from '../data/chassis.js';
 import { input } from '../core/input.js';
 import { view, setZoom, fitZoom, screenToWorldX, screenToWorldY } from '../core/view.js';
@@ -18,6 +19,7 @@ import { addText, ring, sound } from '../sim/fx.js';
 import { chassisOpen } from './meta.js';
 import { markHudLayout } from './hud.js';
 import { SRC_NAMES, PICK_HINTS, keyAction, readKbm, readKb2, readPad, padPresses } from './sources.js';
+import { renderOnline, isHost } from './online.js';
 
 export const MUT_T = 12;           // seconds a co-op mutation offer waits before taking the first card
 export const coop = {
@@ -31,15 +33,32 @@ const padStickX = {};              // gamepad index -> last left-stick x (lobby:
 const trays = [];                  // per player: { mode, key, ids, mut, until, html }
 
 export function isLocalCoop() { return coop.active && G && G.players.length > 1; }
+// Online runs use the same cards and trays: `net` says which players are on this device and how their tray
+// choices travel (null: everything local, straight into the simulation).
+//   { local(i), direct, offer(i) → { ids, until } | null, take(i, k), buy(i, id), ping(i) → { rtt, quality } | null }
+// direct (the host): local players' trays act on the simulation as in local co-op; a client asks the host.
+let net = null;
+export function setNetTrays(b) { net = b; }
+export function multiHud() { return !!(G && G.players.length > 1 && (coop.active || net)); }
+function isLocal(i) { return net ? net.local(i) : true; }
 function pads() { try { return navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch (e) { return []; } }
 
 /* ---------- lobby ---------- */
-export function openLobby() {
+export let lobbyTab = 'local';           // 'local' (this screen) or 'online' (net/)
+export function setLobbyTab(t) {
+  lobbyTab = t === 'online' ? 'online' : 'local';
+  for (const b of el.coopTabs.querySelectorAll('[data-ct]')) { const on = b.dataset.ct === lobbyTab; b.classList.toggle('sel', on); b.setAttribute('aria-selected', on); }
+  el.localBody.classList.toggle('hidden', lobbyTab !== 'local');
+  el.onlineBody.classList.toggle('hidden', lobbyTab !== 'online');
+  if (lobbyTab === 'online') renderOnline(); else renderLobby();
+}
+export function openLobby(tab) {
   if (!coop.slots.length && coop.last) coop.slots = coop.last.map(s => Object.assign({}, s));
-  renderLobby();
+  setLobbyTab(typeof tab === 'string' ? tab : lobbyTab);
   deps.showOnly('coop'); deps.setState('lobby');
 }
-export function closeLobby() { deps.toMenu(); }
+// Back: to the menu; a host inviting mid-run goes back to the run instead.
+export function closeLobby() { if (isHost()) deps.resumeFromInvite(); else deps.toMenu(); }
 function freeChassis(prefer) {
   const open = CHASSIS.filter(c => chassisOpen(c.id)).map(c => c.id);
   if (prefer && open.indexOf(prefer) >= 0 && !coop.slots.some(s => s.ch === prefer)) return prefer;
@@ -74,12 +93,12 @@ export function startCoop() {
   G.players.forEach((p, i) => { p.src = coop.slots[i].src; p.pad = coop.slots[i].pad; p.opt.deadzone = dz; });
   trays.length = 0;
   initCards();
-  document.body.classList.add('coop');
   return true;
 }
 // Leaving a co-op run (to the menu, or into a solo one).
 export function endCoop() {
   coop.active = false;
+  net = null;
   document.body.classList.remove('coop');
   if (el.coopCards) el.coopCards.innerHTML = '';
   view.cardsTop = 0;
@@ -120,6 +139,7 @@ export function renderLobby() {
 export function coopKey(code) {
   if (ui.state === 'lobby') {
     if (code === 'Escape') { closeLobby(); return true; }
+    if (lobbyTab !== 'local') return false;
     for (const src of ['kbm', 'kb2']) {
       const a = keyAction(src, code, true);
       if (!a) continue;
@@ -166,10 +186,11 @@ export function pollCoop(dt) {
     presses[gp.index] = r.presses;
   }
   if (ui.state === 'menu') {
-    for (const k in presses) if (presses[k].indexOf('A') >= 0 || presses[k].indexOf('START') >= 0) { openLobby(); joinSlot('pad', +k); return; }
+    for (const k in presses) if (presses[k].indexOf('A') >= 0 || presses[k].indexOf('START') >= 0) { openLobby('local'); joinSlot('pad', +k); return; }
     return;
   }
   if (ui.state === 'lobby') {
+    if (lobbyTab !== 'local') return;
     for (const gp of list) {
       if (!gp) continue;
       const pr = presses[gp.index] || [], i = coop.slots.findIndex(s => s.src === 'pad' && s.pad === gp.index);
@@ -241,7 +262,7 @@ export function updateZoom(dt) {
 }
 
 /* ---------- per-player HUD cards and upgrade trays ---------- */
-function initCards() {
+export function initCards() {
   let html = '';
   G.players.forEach((p, i) => {
     html += '<div class="pc" data-pi="' + i + '" style="--pc:' + p.color + '"><div class="pch"><b>P' + (i + 1) + '</b><span class="pcn"></span><span class="pcp"></span></div>' +
@@ -249,6 +270,7 @@ function initCards() {
     trays[i] = { mode: '', key: '', ids: [], mut: null, until: 0, html: '' };
   });
   el.coopCards.innerHTML = html;
+  document.body.classList.add('coop');
   markHudLayout();
   const nodes = el.coopCards.querySelectorAll('.pc');
   G.players.forEach((p, i) => {
@@ -265,6 +287,17 @@ function put(d, k, node, v, prop) {
 function pct(v) { return (Math.round(clamp(v, 0, 1) * 1000) / 10) + '%'; }
 
 function trayState(p, t) {
+  if (!isLocal(p.i)) return '';
+  if (net && !net.direct) {                   // online client: the host draws mutation offers; quick picks are local
+    const o = net.offer(p.i);
+    if (o) {
+      if (!t.mut || t.mut.map(m => m.id).join() !== o.ids.join()) t.mut = o.ids.map(id => ALL_MUT[id]).filter(Boolean);
+      t.until = o.until;
+      return 'mut';
+    }
+    t.mut = null;
+    return p.points > 0 ? 'pick' : '';
+  }
   if (p.pendingMut > 0) {
     if (!t.mut) {
       t.mut = offerMutations(p);
@@ -278,6 +311,11 @@ function trayState(p, t) {
 export function trayPick(i, k) {
   const p = G.players[i], t = trays[i];
   if (!p || !t) return false;
+  if (net && !net.direct) {                   // online client: ask the host
+    if (t.mode === 'mut' && t.mut && t.mut[k]) { net.take(i, k); sound('buy'); t.key = ''; return true; }
+    if (t.mode === 'pick' && t.ids[k]) { net.buy(i, t.ids[k]); sound('buy'); t.key = ''; return true; }
+    return false;
+  }
   if (t.mode === 'mut' && t.mut && t.mut[k]) {
     const m = t.mut[k];
     takeMutation(p, m.id);
@@ -310,26 +348,29 @@ function renderTray(i, p, t, mode) {
   return html;
 }
 export function updateCoopHud() {
-  if (!isLocalCoop() || !el.coopCards) return;
+  if (!multiHud() || !el.coopCards) return;
+  if (trays.length !== G.players.length) initCards();      // someone joined mid-run
   G.players.forEach((p, i) => {
     const t = trays[i], d = t && t.dom;
     if (!d) return;
     const s = p.s;
     put(d, 'name', d.name, buildInfo(p).title);
-    put(d, 'pts', d.pts, p.points > 0 ? '+' + p.points : '');
+    const pg = net && net.ping(i);
+    put(d, 'pts', d.pts, (p.points > 0 ? '+' + p.points : '') + (pg && pg.rtt ? ' · ' + Math.round(pg.rtt) + ' ms' : ''));
     put(d, 'hp', d.hp, pct(p.hp / s.maxHp), 'width');
     put(d, 'sh', d.sh, s.maxShield > 0 ? pct(p.shield / s.maxShield) : '0%', 'width');
     const act = p.odT > 0;
     put(d, 'od', d.od, act ? pct(p.odT / OVERDRIVES[p.odKind].dur) : pct(p.od / 100), 'width');
     const odKey = p.src === 'kbm' ? 'Q' : p.src === 'kb2' ? 'Num Enter' : 'Y';
-    const st = p.out ? 'OUT · back after this wave' : p.down ? 'DOWN · ' + Math.ceil(p.downT) + 's' + (p.revT > 0 ? ' · reviving ' + Math.round(p.revT / REVIVE_T * 100) + '%' : ' · get a teammate close')
+    const st = p.gone ? 'LEFT THE RUN' : p.ghost ? 'DISCONNECTED · ' + Math.ceil(p.ghostT || 0) + 's to reconnect' : p.joining ? 'JOINING · arrives after this wave'
+      : p.out ? 'OUT · back after this wave' : p.down ? 'DOWN · ' + Math.ceil(p.downT) + 's' + (p.revT > 0 ? ' · reviving ' + Math.round(p.revT / REVIVE_T * 100) + '%' : ' · get a teammate close')
       : act ? OVERDRIVES[p.odKind].name : p.od >= 100 ? OVERDRIVES[odPath(p)].name + ' READY · ' + odKey : '';
     put(d, 'st', d.st, st);
-    const cls = (p.down ? ' down' : '') + (p.out ? ' out' : '') + (p.od >= 100 && !act ? ' odr' : '');
+    const cls = (p.down ? ' down' : '') + (p.out ? ' out' : '') + (isLocal(i) ? ' mine' : '') + (p.od >= 100 && !act ? ' odr' : '');
     if (d.cache.cls !== cls) { d.cache.cls = cls; d.card.className = 'pc' + cls; }
     // the tray: a mutation offer first (with its countdown), else quick picks while points are unspent
     const mode = trayState(p, t);
-    if (mode === 'mut' && G.time >= t.until) { t.mode = mode; trayPick(i, 0); return; }   // time's up: the first card
+    if (mode === 'mut' && (!net || net.direct) && G.time >= t.until) { t.mode = mode; trayPick(i, 0); return; }   // time's up: the first card (online, the host decides)
     let spent = 0;
     for (const k in p.up) spent += p.up[k];
     const key = mode + ':' + p.points + ':' + spent + ':' + (t.mut ? t.mut.map(m => m.id).join() : '');
@@ -340,6 +381,12 @@ export function updateCoopHud() {
     }
     if (mode === 'mut') { const tt = d.tray.querySelector('.ptt'); if (tt) tt.textContent = Math.max(0, Math.ceil(t.until - G.time)) + 's'; }
   });
+}
+// Online: keys 1-3 pick from this device's own player's tray.
+export function localTrayPick(k) {
+  if (!net || !G) return false;
+  for (let i = 0; i < G.players.length; i++) if (net.local(i)) return trayPick(i, k);
+  return false;
 }
 export function trayInfo(i) { const t = trays[i]; return t ? { mode: t.mode, ids: t.ids.slice(), mut: t.mut ? t.mut.map(m => m.id) : null, until: t.until } : null; }
 
@@ -359,5 +406,6 @@ export function initCoop(d) {
     trayPick(+i, +k);
   });
   $('btnCoopStart').addEventListener('click', (e) => { e.preventDefault(); startCoop(); });
+  el.coopTabs.addEventListener('click', (e) => { const b = e.target.closest ? e.target.closest('[data-ct]') : null; if (b && !isHost()) setLobbyTab(b.dataset.ct); });
   $('btnCoopBack').addEventListener('click', (e) => { e.preventDefault(); closeLobby(); });
 }

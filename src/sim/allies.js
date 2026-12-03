@@ -19,7 +19,7 @@ export function updateAllies(dt) {
     const p = pl[pi];
     let drones = dronesOf(as, pi);
     while (drones < p.s.droneN) {
-      as.push({ kind: 'drone', x: p.x, y: p.y, px: p.x, py: p.y, aim: 0, cd: rand(0, 0.5), slot: drones, life: 1, max: 1, dead: false, owner: pi });
+      as.push({ kind: 'drone', x: p.x, y: p.y, px: p.x, py: p.y, aim: 0, cd: rand(0, 0.5), slot: drones, life: 1, max: 1, dead: false, owner: pi, nid: G.nid = (G.nid + 1) & 0xffff });
       drones++;
     }
   }

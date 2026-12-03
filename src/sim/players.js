@@ -14,12 +14,26 @@ export const MP_SPAWN_R = 760;     // in co-op, enemies arrive this far from a p
 export const LEASH_R = 440;        // local co-op: how far a player may stray from the team's middle (one shared screen)
 export const COLORS = ['#6cf0ff', '#ffb347', '#8dffc4', '#ff8ad8'];   // player 1-4
 
-// Enemy HP, wave size and boss HP grow with each extra player. Bigger waves drop more XP, and every team level
-// gives each player a point, so the team's level curve stretches by the wave-size factor: each player levels
-// about as fast as they would alone.
-export function coopScale(n) {
-  const k = Math.max(0, n - 1);
-  return { n, hp: 1 + 0.6 * k, budget: 1 + 0.5 * k, boss: 1 + 0.75 * k, xp: 1 + 0.5 * k };
+// Enemy HP, wave size and boss HP grow with each extra active player (n, which can be fractional: see
+// activeN). Bigger waves drop more XP, and every team level gives each player a point, so the team's level curve
+// stretches with the size of the roster: each player levels about as fast as they would alone. These sit next
+// to the difficulty multipliers (G.diff) as separate factors, each applied once, on the host only.
+export function coopScale(n, roster) {
+  const k = Math.max(0, n - 1), r = Math.max(0, (roster === undefined ? n : roster) - 1);
+  return { n, roster: roster === undefined ? n : roster, hp: 1 + 0.6 * k, budget: 1 + 0.5 * k, boss: 1 + 0.75 * k, xp: 1 + 0.5 * r };
+}
+// Who counts toward the scaling right now: a player who is up counts 1, a downed one 0.5 (they'll probably be
+// revived), anyone out, disconnected (ghost) or gone 0. Never below 1.
+export function activeN() {
+  let n = 0;
+  for (const p of G.players) n += p.out ? 0 : p.down ? 0.5 : 1;
+  return Math.max(1, n);
+}
+export function rosterN() { let n = 0; for (const p of G.players) if (!p.gone) n++; return Math.max(1, n); }
+// Rescale for the current party (called on every join, leave, down, revive and wave start). Alone it stays 1.
+export function refreshCoop() {
+  if (G.players.length < 2) return;
+  G.coop = coopScale(activeN(), rosterN());
 }
 // XP the team needs for its next level.
 export function teamXpNext(level) { return (8 + level * 5) * G.coop.xp; }
@@ -54,7 +68,12 @@ export function downPlayer(p) {
   p.hp = 0; p.down = true; p.downT = DOWN_T; p.revT = 0;
   p.dashT = 0; p.vx = 0; p.vy = 0; p.firing = false;
   emit('playerDowned', p);
-  if (upCount() === 0) { G.dead = true; G.deadT = 1.15; emit('playerDied'); }
+  refreshCoop();
+  checkAllDown();
+}
+// The run ends when nobody is up (disconnected and gone players don't keep it going).
+export function checkAllDown() {
+  if (G.players.length > 1 && !G.dead && upCount() === 0) { G.dead = true; G.deadT = 1.15; emit('playerDied'); }
 }
 export function revivePlayer(p, by) {
   if (p.out && by) {                       // back from out: alongside a teammate
@@ -63,8 +82,10 @@ export function revivePlayer(p, by) {
     p.px = p.x; p.py = p.y;
   }
   p.down = false; p.out = false; p.downT = 0; p.revT = 0;
-  p.hp = p.s.maxHp * REVIVE_HP; p.invuln = Math.max(p.invuln, 1.5); p.mercy = 0;
+  p.hp = p.joining ? p.s.maxHp : p.s.maxHp * REVIVE_HP; p.joining = false;   // a late joiner arrives whole
+  p.invuln = Math.max(p.invuln, 1.5); p.mercy = 0;
   emit('playerRevived', p);
+  refreshCoop();
 }
 // Per step: a teammate close by fills the revive ring (it drains when they leave and the bubble's own timer
 // pauses meanwhile); a bubble left alone for DOWN_T pops and the player is out until the next wave clears.
@@ -85,7 +106,7 @@ export function updateDowned(dt) {
     } else {
       p.revT = Math.max(0, p.revT - dt);
       p.downT -= dt;
-      if (p.downT <= 0) { p.down = false; p.out = true; p.downT = 0; p.revT = 0; emit('playerOut', p); }
+      if (p.downT <= 0) { p.down = false; p.out = true; p.downT = 0; p.revT = 0; emit('playerOut', p); refreshCoop(); }
     }
   }
 }
@@ -114,5 +135,54 @@ export function returnFallen() {
   if (ps.length < 2) return;
   let by = null;
   for (const q of ps) if (isUp(q)) { by = q; break; }
-  for (const p of ps) if (!isUp(p)) revivePlayer(p, by);
+  for (const p of ps) if (!isUp(p) && !p.ghost && !p.gone) revivePlayer(p, by);
+}
+
+/* ---------- online: joining mid-run, dropping out, coming back ---------- */
+export const GHOST_T = 30;     // a disconnected player's tank lingers this long (they can reconnect into it)
+// A player joining a run already under way: the next free slot (or a gone player's), at the team's level with
+// the points and mutations they'd have earned, waiting out of play until the next wave clears.
+export function addPlayer(p) {
+  const ps = G.players;
+  let i = ps.findIndex(q => q.gone);
+  if (i < 0) { if (ps.length >= MAX_PLAYERS) return null; i = ps.length; }
+  p.i = i; p.color = COLORS[i];
+  const T = G.team;
+  p.points += T.level - 1;
+  p.pendingMut += Math.floor(T.level / 5);
+  p.xp = T.xp; p.level = T.level; p.xpNext = T.xpNext;
+  let by = null;
+  for (const q of ps) if (isUp(q)) { by = q; break; }
+  p.x = p.px = by ? by.x + 60 : 0; p.y = p.py = by ? by.y : 0;
+  if (G.time > 0) { p.out = true; p.joining = true; }
+  ps[i] = p;
+  emit('playerJoined', p);
+  refreshCoop();
+  return p;
+}
+// A player's connection dropped: their tank goes idle and fades (a ghost) for GHOST_T, then they're gone.
+export function ghostPlayer(p) {
+  if (p.ghost || p.gone) return;
+  p.ghost = true; p.ghostT = GHOST_T; p.ghostHp = p.down ? 0 : p.hp; p.ghostOut = p.out;
+  p.down = false; p.out = true; p.vx = p.vy = 0; p.firing = false;
+  emit('playerLeft', p);
+  refreshCoop();
+  checkAllDown();
+}
+export function updateGhosts(dt) {
+  for (const p of G.players) {
+    if (!p.ghost) continue;
+    p.ghostT -= dt;
+    if (p.ghostT <= 0) { p.ghost = false; p.gone = true; emit('playerGone', p); refreshCoop(); }
+  }
+}
+// The same player reconnecting within the grace period picks up where they left off.
+export function rejoinPlayer(p) {
+  if (!p.ghost) return false;
+  p.ghost = false;
+  if (p.ghostOut || p.ghostHp <= 0) { p.out = true; }            // they come back at the next wave clear
+  else { p.out = false; p.hp = p.ghostHp; p.invuln = 1.5; }
+  emit('playerRejoined', p);
+  refreshCoop();
+  return true;
 }

@@ -42,7 +42,10 @@ export function attachJuice() {
     }
   });
 
+  // online, another player's hit, evolution or Overdrive is theirs to feel, not this screen's
+  const notMine = (p) => G.online && p && p !== G.player;
   on('playerHurt', (taken, dmg, absorbed, sx, sy) => {
+    if (notMine(G.lastHurt)) return;
     const p = G.player;
     if (taken >= 15) hitStop(0.05, 0.4);
     if (absorbed > 0) ring(p.x, p.y, p.r + 16, '#bff3ff', 0.22);
@@ -107,7 +110,8 @@ export function attachJuice() {
   on('enemyShieldBreak', (e) => { ring(e.x, e.y, e.r + 12, '#9fe8ff', 0.3); sound('freeze'); });
 
   // the evolution moment: flash, expanding rings, a beat of slow motion and a banner
-  on('evolve', (id) => {
+  on('evolve', (id, who) => {
+    if (notMine(who)) return;
     const p = G.player, N = NODE[id];
     G.flash = Math.max(G.flash, 0.45); G.slowT = Math.max(G.slowT, 0.5);
     for (let i = 0; i < 3; i++) ring(p.x, p.y, 70 + i * 70, i === 1 ? '#ffffff' : N.path.color, 0.55 + i * 0.12);
@@ -115,8 +119,10 @@ export function attachJuice() {
     setBanner(N.asc ? 'ASCENDED' : 'EVOLVED', N.def.name.toUpperCase());
     shake(6); vibrate([40, 40, 90]);
   });
-  on('odReady', () => { sound('ready'); vibrate(30); });
-  on('overdrive', () => { sound('overdrive'); hitStop(0.05, 0.3); G.flash = Math.max(G.flash, 0.15); vibrate([30, 30, 60]); });
+  on('odReady', (who) => { if (!notMine(who)) { sound('ready'); vibrate(30); } });
+  on('overdrive', (kind, who) => {
+    if (notMine(who)) return;
+    sound('overdrive'); hitStop(0.05, 0.3); G.flash = Math.max(G.flash, 0.15); vibrate([30, 30, 60]); });
 
   on('dash', (p) => { ring(p.x, p.y, p.r + 22, '#bfeaff', 0.25); sound('dash'); });
   on('waveCleared', () => sound('wave'));
