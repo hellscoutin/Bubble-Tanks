@@ -4,7 +4,7 @@
 import { gfx } from './gfx.js';
 import { drawBackground } from './background.js';
 import { setCull, drawArena, drawHazards, drawPickups, drawParts, drawTelegraphs, drawEnemies, drawAllies, drawBullets, drawTexts, drawEHazards, squashAround } from './world.js';
-import { drawPlayer } from './player.js';
+import { drawPlayer, drawDowned } from './player.js';
 import { drawOverlay } from './overlay.js';
 import { view, cam } from '../core/view.js';
 
@@ -21,7 +21,7 @@ function lerpArr(arr, a) {
 function beginInterp(G, a) {
   saved.length = 0;
   lerpArr(G.enemies, a); lerpArr(G.bullets, a); lerpArr(G.ebullets, a); lerpArr(G.pickups, a); lerpArr(G.allies, a);
-  if (!G.dead) { const p = G.player; saved.push(p, p.x, p.y); p.x = p.px + (p.x - p.px) * a; p.y = p.py + (p.y - p.py) * a; }
+  if (!G.dead) for (const p of G.players) { if (p.out) continue; saved.push(p, p.x, p.y); p.x = p.px + (p.x - p.px) * a; p.y = p.py + (p.y - p.py) * a; }
   saved.push(cam, cam.x, cam.y);
   cam.x = cam.px + (cam.x - cam.px) * a; cam.y = cam.py + (cam.y - cam.py) * a;
 }
@@ -48,10 +48,14 @@ export function render(G, alpha, playing) {
     drawAllies(G);
     drawBullets(G);
     if (!G.dead) {
-      const p = G.player, sq = p.sqK > 0.01 ? p.sqK * Math.cos((G.time - p.sqT0) * 22) : 0;
-      if (sq) squashAround(ctx, p.x, p.y, p.sqA, sq);
-      drawPlayer(G);
-      if (sq) ctx.restore();
+      for (const p of G.players) {
+        if (p.out) continue;
+        if (p.down) { drawDowned(G, p); continue; }
+        const sq = p.sqK > 0.01 ? p.sqK * Math.cos((G.time - p.sqT0) * 22) : 0;
+        if (sq) squashAround(ctx, p.x, p.y, p.sqA, sq);
+        drawPlayer(G, p);
+        if (sq) ctx.restore();
+      }
     }
     drawTexts(G);
     drawOverlay(G, playing);

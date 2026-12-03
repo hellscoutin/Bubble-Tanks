@@ -31,36 +31,50 @@ import { compact } from '../core/pool.js';
 import { seedRng, newSeed } from '../core/rng.js';
 import { emit } from '../core/events.js';
 import { lerp, crand } from '../core/math.js';
-import { input, opt } from '../core/input.js';
+import { input, opt, newInput, newOpt } from '../core/input.js';
 import { updateOD } from './overdrive.js';
 import { cam, screenToWorldX, screenToWorldY } from '../core/view.js';
 import { chassisById } from '../data/chassis.js';
 import { modRecord } from '../data/modifiers.js';
 import { STANDARD } from '../data/difficulty.js';
+import { MAX_PLAYERS, coopScale, startPos, isUp, updateDowned, teamXpNext } from './players.js';
 
 function notDead(o) { return !o.dead; }
 function alive(o) { return o.life > 0; }
 
-// Start a run. `seed` makes it reproducible; omitted, a fresh one is drawn. opts.diff: the difficulty record
+// Start a run. `chassisId` is one chassis id, or an array of up to four for a co-op run (one per player).
+// `seed` makes it reproducible; omitted, a fresh one is drawn. opts.diff: the difficulty record
 // (data/difficulty.js), fixed for the run; Standard if omitted.
 export function newGame(chassisId, seed, opts) {
-  const ch = chassisById(chassisId);
+  const ids = (Array.isArray(chassisId) ? chassisId : [chassisId]).slice(0, MAX_PLAYERS);
+  const chs = ids.map(chassisById), ch = chs[0], n = chs.length;
   if (G) recycle(G);
   resetIds();
   const s = seed === undefined ? newSeed() : seed >>> 0;
   seedRng(s);
   setGame({
     seed: s, time: 0, wave: 0, sector: 1, waveState: 'inter', interT: 1.2, queue: [], spawnT: 0, waveTotal: 1, waveStart: 0,
-    enemies: [], bullets: [], ebullets: [], pickups: [], parts: [], texts: [], allies: [], hazards: [], lure: null,
+    enemies: [], bullets: [], ebullets: [], pickups: [], parts: [], texts: [], allies: [], hazards: [],
     mod: modRecord(null), modId: '', modSector: 0, modOffer: null, modsOn: true, daily: '', diff: (opts && opts.diff) || STANDARD,
-    warp: 1, warpT: 0, tetherK: 1, tokens: 0, slotSeq: 0, dirK: 1, spawnMul: 1, trauma: 0, kickX: 0, kickY: 0, hurtArcs: [],
+    warp: 1, warpT: 0, tokens: 0, slotSeq: 0, dirK: 1, spawnMul: 1, trauma: 0, kickX: 0, kickY: 0, hurtArcs: [],
     ehazards: [], shards: [], bosses: [], bossTitle: '', bossMax: 0, bossPhase: 0, bossGuardian: false,
     score: 0, kills: 0, shake: 0, shx: 0, shy: 0, flash: 0, banner: null,
     hitStop: 0, hitStopCd: 0, hitStopLast: 0, slowT: 0,
-    dead: false, deadT: 0, overSent: false, player: null, build: null,
-    pendingMut: ch.mut ? 1 : 0, menuT: ch.mut ? 0.9 : 0, upWanted: false
+    dead: false, deadT: 0, overSent: false, players: [], team: null, coop: coopScale(n), spawnSeq: 0, build: null,
+    menuT: chs.some(c => c.mut) ? 0.9 : 0, upWanted: false
   });
-  G.player = newPlayer(ch);
+  // G.player: the local player (player 0), for the UI and anything not yet written for several players
+  Object.defineProperty(G, 'player', { get() { return this.players[0]; }, enumerable: false });
+  for (let i = 0; i < n; i++) {
+    const p = newPlayer(chs[i], i), at = startPos(i, n);
+    p.x = p.px = at.x; p.y = p.py = at.y;
+    p.input = i === 0 ? input : newInput();
+    p.opt = i === 0 ? opt : newOpt();
+    G.players.push(p);
+  }
+  // XP is one pool for the team; alone, player 0's own fields are the pool
+  G.team = n === 1 ? G.players[0] : { xp: 0, level: 1, xpNext: teamXpNext(1) };
+  if (n > 1) for (const p of G.players) p.xpNext = G.team.xpNext;
   G.build = buildInfo(G.player);
   cam.x = cam.px = 0; cam.y = cam.py = 0;
   setBanner('SECTOR 1', ch.name + ' chassis online');
@@ -84,7 +98,9 @@ export function step(dt) {
   cam.px = cam.x; cam.py = cam.y;
   rebuildGrid();
 
-  if (!G.dead) { updateOD(dt); updatePlayer(dt); }
+  const ps = G.players;
+  if (!G.dead) for (let i = 0; i < ps.length; i++) { const p = ps[i]; if (isUp(p)) { updateOD(dt, p); updatePlayer(dt, p); } }
+  if (ps.length > 1 && !G.dead) updateDowned(dt);
   updateWave(dt);
   updateAllies(dt);
   // Time Slow (Overdrive) and Ashen Rebirth run the enemy side of the world slower
@@ -110,11 +126,18 @@ export function step(dt) {
   compact(G.bosses, notDead);
   compact(G.parts, alive, partPool);
   compact(G.texts, alive, textPool);
-  if (G.lure && G.lure.dead) G.lure = null;
+  for (let i = 0; i < ps.length; i++) if (ps[i].lure && ps[i].lure.dead) ps[i].lure = null;
 
-  // camera: follow the player, leaning a little toward the mouse
-  const p = G.player, look = input.last === 'mouse' ? 0.1 : 0;
-  const tx = p.x + (screenToWorldX(input.mouseX) - p.x) * look, ty = p.y + (screenToWorldY(input.mouseY) - p.y) * look;
+  // camera: follow the player, leaning a little toward the mouse; with several players, their middle
+  let tx, ty;
+  if (ps.length === 1) {
+    const p = ps[0], look = input.last === 'mouse' ? 0.1 : 0;
+    tx = p.x + (screenToWorldX(input.mouseX) - p.x) * look; ty = p.y + (screenToWorldY(input.mouseY) - p.y) * look;
+  } else {
+    let n = 0; tx = 0; ty = 0;
+    for (const p of ps) if (isUp(p)) { tx += p.x; ty += p.y; n++; }
+    if (n) { tx /= n; ty /= n; } else { tx = cam.x; ty = cam.y; }
+  }
   cam.x = lerp(cam.x, tx, Math.min(1, 6 * dt)); cam.y = lerp(cam.y, ty, Math.min(1, 6 * dt));
   // trauma-based shake: offset grows with trauma squared, follows smooth noise, and adds a sprung directional
   // kick; scaled by the player's shake setting. Rolled here, not in render, so a paused frame holds still.

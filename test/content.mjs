@@ -148,10 +148,10 @@ check('Hydra splits at 50% into two flanking heads sharing the health bar; both 
   e.hp = e.maxHp * 0.48; const f0 = bossFrac();
   run(0.05, hold(p));
   const heads = G.enemies.filter(o => !o.dead && o.type === 'hydraHead');
-  const f1 = bossFrac(), mut0 = G.pendingMut;
+  const f1 = bossFrac(), mut0 = G.player.pendingMut;
   for (const h of heads) killEnemy(h);
-  return [heads.length === 2 && heads.every(h => h.head) && Math.abs(f1 - f0) < 0.02 && G.pendingMut === mut0 + 1 && G.bosses.every(b => b.dead),
-    `heads=${heads.length}, bar ${f0.toFixed(2)} -> ${f1.toFixed(2)}, mutation awarded=${G.pendingMut === mut0 + 1}`];
+  return [heads.length === 2 && heads.every(h => h.head) && Math.abs(f1 - f0) < 0.02 && G.player.pendingMut === mut0 + 1 && G.bosses.every(b => b.dead),
+    `heads=${heads.length}, bar ${f0.toFixed(2)} -> ${f1.toFixed(2)}, mutation awarded=${G.player.pendingMut === mut0 + 1}`];
 });
 check('Lighthouse beams hurt a player in a beam and leave safe gaps', () => {
   let p = setup(15); let e = spawnEnemy('lighthouse', 0, 0, false); e.spd = 0;
@@ -190,9 +190,9 @@ check('Twin Lancers: the survivor aims faster', () => {
   return [together > a.aux && a.aux < 0.7, `aim time ${together} -> ${a.aux}`];
 });
 check('mini-boss defeat drops repairs and a prism, and awards no mutation', () => {
-  const p = setup(3); const e = spawnEnemy('broodMother', 600, 0, false); const m0 = G.pendingMut;
+  const p = setup(3); const e = spawnEnemy('broodMother', 600, 0, false); const m0 = G.player.pendingMut;
   killEnemy(e);
-  return [G.pendingMut === m0 && G.pickups.some(k => k.kind === 'prism') && G.pickups.filter(k => k.kind === 'heal').length >= 2, `pendingMut ${m0} -> ${G.pendingMut}`];
+  return [G.player.pendingMut === m0 && G.pickups.some(k => k.kind === 'prism') && G.pickups.filter(k => k.kind === 'heal').length >= 2, `pendingMut ${m0} -> ${G.player.pendingMut}`];
 });
 
 /* ---------- C3 fusions ---------- */

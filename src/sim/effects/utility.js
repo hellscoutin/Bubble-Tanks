@@ -18,7 +18,7 @@ defineEffect({
     p.seekCd = s.seekCd;
     for (let i = 0; i < s.seekN; i++) {
       const a = p.aim + Math.PI + (i - (s.seekN - 1) / 2) * 0.6;
-      spawnShot('seek', p.x + Math.cos(a) * p.r, p.y + Math.sin(a) * p.r, a, 260, 5, s.seekDmg, 0, 2.6, '#c79bff', { knock: 40, target: tgt, split: s.hive });
+      spawnShot('seek', p.x + Math.cos(a) * p.r, p.y + Math.sin(a) * p.r, a, 260, 5, s.seekDmg, 0, 2.6, '#c79bff', { knock: 40, target: tgt, split: s.hive, owner: p.i });
     }
     sound('shoot');
   }
@@ -41,7 +41,7 @@ defineEffect({
         if (dx * dx + dy * dy < (e.r + 9) * (e.r + 9)) {
           e.orbCd = 0.35;
           const dl = Math.hypot(dx, dy) || 1;
-          playerHit(e, s.orbitDmg, dx / dl * 110, dy / dl * 110, 'orbit');
+          playerHit(e, s.orbitDmg, dx / dl * 110, dy / dl * 110, 'orbit', p);
         }
       }
       popBuf();
@@ -54,7 +54,7 @@ defineEffect({
       }
       if (haloFire) {
         const tgt = nearestEnemy(ox, oy, 450);
-        if (tgt) spawnShot('ally', ox, oy, Math.atan2(tgt.y - oy, tgt.x - ox), 520, 4, s.orbitDmg * 0.7, 0, 0.9, '#e2ccff', { knock: 30 });
+        if (tgt) spawnShot('ally', ox, oy, Math.atan2(tgt.y - oy, tgt.x - ox), 520, 4, s.orbitDmg * 0.7, 0, 0.9, '#e2ccff', { knock: 30, owner: p.i });
       }
     }
   }
@@ -66,7 +66,7 @@ defineEffect({
     const s = p.s;
     p.novaCd -= dt;
     if (p.novaCd > 0) return;
-    if (nearestEnemy(p.x, p.y, s.novaR * 0.8)) { p.novaCd = s.novaCd; pulse(p.x, p.y, s.novaR, s.novaDmg, '#d9bcff'); }
+    if (nearestEnemy(p.x, p.y, s.novaR * 0.8)) { p.novaCd = s.novaCd; pulse(p.x, p.y, s.novaR, s.novaDmg, '#d9bcff', p); }
     else p.novaCd = 0;
   }
 });
@@ -74,7 +74,7 @@ defineEffect({
 defineEffect({
   id: 'lure', when: s => s.lure > 0,
   onTick(p, dt) {
-    if (G.lure) return;
+    if (p.lure) return;                 // one lure per player at a time
     const s = p.s;
     p.lureT -= dt;
     if (p.lureT > 0) return;
@@ -82,7 +82,7 @@ defineEffect({
     let lx = p.x - Math.cos(p.aim) * 60, ly = p.y - Math.sin(p.aim) * 60;
     const ld = Math.hypot(lx, ly);
     if (ld > ARENA_R - 30) { lx *= (ARENA_R - 30) / ld; ly *= (ARENA_R - 30) / ld; }
-    G.lure = addHazard({ kind: 'lure', x: lx, y: ly, r: 110, dmg: s.lureDmg, hp: s.lureHp, maxHp: s.lureHp, life: 6, max: 6 });
+    p.lure = addHazard({ kind: 'lure', x: lx, y: ly, r: 110, dmg: s.lureDmg, hp: s.lureHp, maxHp: s.lureHp, life: 6, max: 6, owner: p.i });
     p.lureT = s.lureCd;
   }
 });

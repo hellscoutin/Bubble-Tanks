@@ -1,5 +1,5 @@
-// Spawning and the per-step enemy loop shared by every archetype: statuses, lure targeting, the type's AI,
-// movement, the arena wall, contact with the player and soft separation.
+// Spawning and the per-step enemy loop shared by every archetype: statuses, targeting (the nearest player who is
+// up, or a lure), the type's AI, movement, the arena wall, contact with every player and soft separation.
 import { ENEMY } from './registry.js';
 import { G, grid, newId, pushBuf, popBuf, rebuildGrid } from '../state.js';
 import { waveScale } from '../scale.js';
@@ -11,6 +11,7 @@ import { ARENA_R } from '../../data/constants.js';
 import { rollAffixes, affixTick, shardPos, SHARD_N, SHARD_R } from '../affixes.js';
 import { joinBossGroup } from '../bosses.js';
 import { knockK } from '../overdrive.js';
+import { isUp, owner, nearestPlayer } from '../players.js';
 
 /* ---------- attack tokens: only a few telegraphed attacks wind up at once, so each stays readable ---------- */
 export function maxTokens() { return Math.min(5, 2 + Math.floor(G.wave / 6)); }
@@ -22,10 +23,10 @@ export function takeToken(e) {
 }
 export function releaseToken(e) { if (e.token) { e.token = false; G.tokens--; } }
 
-/* ---------- leading shots: from wave 5 enemies aim more and more ahead of a moving player ---------- */
+/* ---------- leading shots: from wave 5 enemies aim more and more ahead of a moving player (their target) ---------- */
 export function leadK() { return Math.max(0, Math.min(0.75, (G.wave - 4) / 16)); }
 export function leadAngle(e, speed) {
-  const p = G.player, k = leadK(), t = Math.hypot(p.x - e.x, p.y - e.y) / speed * k;
+  const p = owner(e.tp), k = leadK(), t = Math.hypot(p.x - e.x, p.y - e.y) / speed * k;
   return Math.atan2(p.y + p.vy * t - e.y, p.x + p.vx * t - e.x);
 }
 
@@ -51,6 +52,13 @@ function sidestep(e, dt) {
   }
 }
 
+// Players' own enemy-HP stat (Fragile Foes): with several players, the strongest reduction applies.
+function enemyHpK() {
+  const ps = G.players;
+  let k = ps[0].s.enemyHp;
+  for (let i = 1; i < ps.length; i++) if (ps[i].s.enemyHp < k) k = ps[i].s.enemyHp;
+  return k;
+}
 // opts (all optional): hp / maxHp absolute overrides, hpScale, rScale, head (split from a boss: shares the
 // group's health pool), child (a split-off copy), affixes (force these instead of rolling)
 export function spawnEnemy(type, x, y, elite, opts) {
@@ -64,11 +72,12 @@ export function spawnEnemy(type, x, y, elite, opts) {
     st: 'move', stT: rand(1.2, 2.6), dir: 0, seq: 0, ring2: 0, bob: rand(0, TAU), spin: 1, aux: 0, aux2: 0,
     slowT: 0, slowAmt: 0, poisT: 0, poisDps: 0, frozT: 0, dotAcc: 0, fxAcc: 0, maxHp: 0, born: G.time,
     shield: 0, shieldCap: 0, affShield: 0, wardBy: 0, lastHit: -99, affixes: null, shardA: undefined,
-    token: false, dodgeT: 0, slotA: (G.slotSeq++ * 2.39996) % TAU, sqK: 0, sqA: 0, sqT0: 0
+    token: false, dodgeT: 0, slotA: (G.slotSeq++ * 2.39996) % TAU, sqK: 0, sqA: 0, sqT0: 0,
+    tp: 0, lastBy: 0, lk: 0          // target player, last player to hit it, latched player (Tetherer)
   };
   if (e.elite) { e.r *= 1.35; e.hp *= 3; e.touch *= 1.4; e.xp *= 3; e.mass *= 1.8; }
   if (d.init) d.init(e, sc);
-  e.hp *= G.player.s.enemyHp * G.mod.hp * (d.boss ? G.diff.bossHp : G.diff.enemyHp);
+  e.hp *= enemyHpK() * G.mod.hp * (d.boss ? G.diff.bossHp : G.diff.enemyHp) * (d.boss ? G.coop.boss : G.coop.hp);
   e.spd *= G.mod.spd * G.diff.enemySpd;
   e.maxHp = e.hp;
   if (opts) {
@@ -88,15 +97,17 @@ export function spawnEnemy(type, x, y, elite, opts) {
 
 const SP = { x: 0, y: 0 };
 
-const C = { dt: 0, d: 0, nx: 0, ny: 0, dx: 0, dy: 0, sm: 1, onLure: false, sc: null };
+// c.p: the player this enemy is going after (the nearest one up); c.d / c.nx / c.ny point at it, or at a lure.
+const C = { dt: 0, d: 0, nx: 0, ny: 0, dx: 0, dy: 0, sm: 1, onLure: false, sc: null, p: null };
+const LURES = [];
 
 export function updateEnemies(dt) {
-  const es = G.enemies, p = G.player, s = p.s, sc = waveScale(Math.max(1, G.wave));
-  const lure = G.lure && !G.lure.dead ? G.lure : null;
+  const es = G.enemies, ps = G.players, np = ps.length, sc = waveScale(Math.max(1, G.wave));
+  LURES.length = 0;
+  for (let i = 0; i < np; i++) { const q = ps[i]; q.tetherK = 1; if (q.lure && !q.lure.dead) LURES.push(q.lure); }   // a Tetherer's beam lowers tetherK; the player reads it next step
   const n = es.length;
   C.dt = dt; C.sc = sc;
   G.shards.length = 0;
-  G.tetherK = 1;                 // a Tetherer's beam lowers this; the player reads it next step
   // attack tokens: count wind-ups in progress (bosses don't need tokens)
   G.tokens = 0;
   for (let i = 0; i < n; i++) if (es[i].token && !es[i].dead) G.tokens++;
@@ -116,11 +127,18 @@ export function updateEnemies(dt) {
     if (e.poisT > 0) {
       e.poisT -= dt;
       if (Math.random() < dt * 5) addPart(e.x + crand(-e.r, e.r) * 0.6, e.y + crand(-e.r, e.r) * 0.6, 0, -30, 0.5, crand(2, 3.5), '#9dff6a', 'bub');
-      playerHit(e, e.poisDps * dt, 0, 0, 'dot');
+      playerHit(e, e.poisDps * dt, 0, 0, 'dot', owner(e.lastBy));
       if (e.dead) continue;
     }
 
-    // pick a target: the lure bubble draws nearby enemies away from the player
+    // pick a target: the nearest player who is up; a lure bubble draws nearby enemies away from them
+    const p = np === 1 ? ps[0] : nearestPlayer(e.x, e.y);
+    e.tp = p.i; C.p = p;
+    let lure = LURES.length ? LURES[0] : null;
+    for (let k = 1; k < LURES.length; k++) {
+      const L = LURES[k];
+      if ((L.x - e.x) ** 2 + (L.y - e.y) ** 2 < (lure.x - e.x) ** 2 + (lure.y - e.y) ** 2) lure = L;
+    }
     let tx = p.x, ty = p.y, onLure = false;
     if (lure) {
       const ld = Math.hypot(lure.x - e.x, lure.y - e.y);
@@ -152,19 +170,25 @@ export function updateEnemies(dt) {
       for (let k = 0; k < SHARD_N; k++) {
         shardPos(e, k, SP);
         G.shards.push(SP.x, SP.y);
-        if (!G.dead && (SP.x - p.x) ** 2 + (SP.y - p.y) ** 2 < (p.r + SHARD_R) ** 2) hurtPlayer(e.touch * 0.6 * s.contact, SP.x, SP.y);
+        for (let j = 0; j < np; j++) {
+          const q = ps[j];
+          if (!G.dead && isUp(q) && (SP.x - q.x) ** 2 + (SP.y - q.y) ** 2 < (q.r + SHARD_R) ** 2) hurtPlayer(e.touch * 0.6 * q.s.contact, SP.x, SP.y, q);
+        }
       }
     }
 
-    // contact with player
-    if (!G.dead) {
+    // contact with each player
+    for (let j = 0; j < np; j++) {
+      const p = ps[j], s = p.s;
+      if (G.dead) break;
+      if (!isUp(p)) continue;
       dx = p.x - e.x; dy = p.y - e.y; d = Math.hypot(dx, dy) || 1;
       const rr = e.r + p.r;
       if (d >= rr && p.dashMove && e.hitCd <= 0 && segDist2(p.px, p.py, p.x - p.px, p.y - p.py, e.x, e.y) < rr * rr) {
         // a dash step can be longer than a small enemy, so test the swept path: rams can't skip mites
         const sd = s.ramDmg * 2 + s.dashDmg;
         e.hitCd = 0.8;
-        if (sd > 0) { playerHit(e, sd, p.dashX * 300, p.dashY * 300, 'ram'); e.hitCd = 0.3; }
+        if (sd > 0) { playerHit(e, sd, p.dashX * 300, p.dashY * 300, 'ram', p); e.hitCd = 0.3; }
       }
       if (d < rr) {
         const nx = dx / d, ny = dy / d;
@@ -175,14 +199,14 @@ export function updateEnemies(dt) {
           e.hitCd = 0.8;
           if (p.dashT > 0 || p.dashMove) {
             const dd = s.ramDmg * 2 + s.dashDmg;
-            if (dd > 0) { playerHit(e, dd, -nx * 300, -ny * 300, 'ram'); e.hitCd = 0.3; }
+            if (dd > 0) { playerHit(e, dd, -nx * 300, -ny * 300, 'ram', p); e.hitCd = 0.3; }
           } else if (e.frozT <= 0) {
             const lunging = T.lunging ? T.lunging(e) : false;
-            if (hurtPlayer(e.touch * (lunging ? 2 : 1) * s.contact, e.x, e.y)) {
+            if (hurtPlayer(e.touch * (lunging ? 2 : 1) * s.contact, e.x, e.y, p)) {
               const kb = Math.min(520, 150 + e.mass * 60) * (lunging ? 1.4 : 1) * knockK(p);
               p.vx += nx * kb; p.vy += ny * kb;
             }
-            if (s.ramDmg > 0) playerHit(e, s.ramDmg, -nx * 260, -ny * 260, 'ram');
+            if (s.ramDmg > 0) playerHit(e, s.ramDmg, -nx * 260, -ny * 260, 'ram', p);
             else { e.vx -= nx * 120 / e.mass; e.vy -= ny * 120 / e.mass; }
           }
         }

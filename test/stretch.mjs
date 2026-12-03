@@ -132,7 +132,7 @@ check('Tetherer latches a slowing, draining beam; a dash snaps it', () => {
   const p = setup(14); const e = spawnEnemy('tetherer', 200, 0, false); e.inside = true; e.stT = 0;
   p.shield = 0;
   let slowed = false, drained = false; const h0 = p.hp;
-  run(1.5, () => { p.x = 0; p.y = 0; p.mercy = 0; if (G.tetherK === TETHER_SLOW) slowed = true; });
+  run(1.5, () => { p.x = 0; p.y = 0; p.mercy = 0; if (G.player.tetherK === TETHER_SLOW) slowed = true; });
   drained = p.hp < h0;
   const tethered = e.st === 'tether';
   input.keys = { KeyA: true }; input.dashQueued = true; run(0.1);

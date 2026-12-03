@@ -9,7 +9,9 @@ import { refreshEffects } from './hooks.js';
 import { shuffle, rnd } from '../core/rng.js';
 import { emit } from '../core/events.js';
 
-export function newPlayer(ch) {
+// i: the player's index in G.players. Player 0 reads the shared local input and options; the others get
+// records of their own (core/input.js).
+export function newPlayer(ch, i) {
   const up = {}, mut = {};
   for (const id in NODE) up[id] = 0;
   for (const m of ALL_MUTS) mut[m.id] = 0;
@@ -23,7 +25,9 @@ export function newPlayer(ch) {
     mineT: 1, siegeT: 2, stormT: 1, fieldT: 0, lureT: 3, haloT: 1, burnT: 0, vampBudget: 10,
     slipOn: false, adrenOn: false, dynD: 1, dynR: 1, dynS: 1, s: {},
     mercy: 0, px: 0, py: 0, dashMove: false, ghostAcc: 0, stormAcc: 0,
-    od: 0, odT: 0, odKind: '', odStep: 0, sqK: 0, sqA: 0, sqT0: 0
+    od: 0, odT: 0, odKind: '', odStep: 0, sqK: 0, sqA: 0, sqT0: 0,
+    i: i || 0, input: null, opt: null, active: null, pendingMut: ch.mut ? 1 : 0,
+    down: false, out: false, downT: 0, revT: 0, tetherK: 1, lure: null
   };
   recalc(p);
   p.hp = p.s.maxHp; p.charges = p.s.dashMax; p.shield = p.s.maxShield;
@@ -32,7 +36,7 @@ export function newPlayer(ch) {
 
 export function recalc(p) {
   const s = computeStats(p);
-  refreshEffects(s);
+  refreshEffects(p);
   p.r = s.radius;
   if (p.hp > s.maxHp) p.hp = s.maxHp;
   if (p.shield > s.maxShield) p.shield = s.maxShield;

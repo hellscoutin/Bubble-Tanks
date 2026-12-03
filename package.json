@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test/units.mjs && node test/settings.mjs && node test/difficulty.mjs && node test/stats-parity.mjs && node test/content.mjs && node test/systems.mjs && node test/stretch.mjs && node test/smoke.mjs",
+    "test": "node test/units.mjs && node test/settings.mjs && node test/difficulty.mjs && node test/stats-parity.mjs && node test/content.mjs && node test/systems.mjs && node test/stretch.mjs && node test/coop-sim.mjs && node test/smoke.mjs",
     "check": "node build.mjs --check && npm test"
   },
   "devDependencies": {

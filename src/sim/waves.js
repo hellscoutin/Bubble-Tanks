@@ -4,7 +4,7 @@ import { UNLOCK, ENEMY } from './enemies/registry.js';
 import { spawnEnemy } from './enemies/update.js';
 import { sectorOf } from './scale.js';
 import { heal } from './combat.js';
-import { active } from './hooks.js';
+import { isUp, MP_SPAWN_R, returnFallen } from './players.js';
 import { setBanner, sound } from './fx.js';
 import { emit } from '../core/events.js';
 import { rnd, rand, randi, shuffle } from '../core/rng.js';
@@ -33,8 +33,12 @@ function pickForm(w) {
 }
 // Adaptive pacing, kept subtle (0.85..1.15): a player finishing waves healthy and fast gets slightly bigger,
 // quicker waves; one finishing them hurt gets slightly smaller, slower ones.
+// With several players it reads the team's average integrity (anyone down counts as empty).
 export function directorUpdate(clearT) {
-  const p = G.player, hpF = p.hp / p.s.maxHp, expected = 6 + G.waveTotal * 1.2;
+  const ps = G.players, expected = 6 + G.waveTotal * 1.2;
+  let hpF = 0;
+  for (let i = 0; i < ps.length; i++) { const p = ps[i]; if (isUp(p)) hpF += p.hp / p.s.maxHp; }
+  hpF /= ps.length;
   let target = 1;
   if (hpF < 0.4) target = 0.88;
   else if (hpF > 0.8 && clearT < expected * 0.8) target = 1.12;
@@ -59,7 +63,7 @@ export function startWave(w) {
   for (let i = 0; i < G.pickups.length; i++) G.pickups[i].vac = false; // the clear-up pull ends with the break
   const isBoss = (w % 5 === 0), mini = w % 5 === 3 ? MINI_BOSSES[(G.sector - 1) % MINI_BOSSES.length] : null;
   const pos = (w - 1) % 5, curve = SECTOR_CURVE[pos];
-  let budget = (4 + w * 3.4 + G.sector * 1.5) * curve.budget * G.dirK * G.diff.budget;
+  let budget = (4 + w * 3.4 + G.sector * 1.5) * curve.budget * G.dirK * G.diff.budget * G.coop.budget;
   if (isBoss) budget *= 0.55;
   else if (mini) budget *= 0.7;
   G.spawnMul = curve.interval / G.dirK;
@@ -99,7 +103,8 @@ export function startWave(w) {
   else { setBanner('WAVE ' + w, ''); sound('wave'); }
 }
 
-// Spawns arrive just outside the view, in a small fan, from a random direction.
+// Spawns arrive just outside the view, in a small fan, from a random direction. In co-op they arrive a fixed
+// distance from each player in turn, so nobody's screen size shapes the run.
 // Formations: a stream arrives as a tight fan from one direction, a pincer splits between two opposite sides,
 // an encirclement spreads evenly around the player.
 export function formationAngles(item, a) {
@@ -114,8 +119,14 @@ export function formationAngles(item, a) {
 function spawnFromQueue() {
   const item = G.queue.shift();
   if (!item) return;
-  const p = G.player;
-  const viewR = Math.hypot(view.W, view.H) / 2 / view.VS + 70;
+  const ps = G.players;
+  let p = ps[0], viewR;
+  if (ps.length === 1) viewR = Math.hypot(view.W, view.H) / 2 / view.VS + 70;
+  else {
+    const up = ps.filter(isUp);
+    if (up.length) p = up[G.spawnSeq++ % up.length];
+    viewR = MP_SPAWN_R;
+  }
   const angles = formationAngles(item, rand(0, TAU));
   const eliteChance = (G.wave >= 4 ? Math.min(0.22, 0.03 * (G.wave - 3)) : 0) * G.mod.elite;
   for (let i = 0; i < item.n; i++) {
@@ -148,7 +159,8 @@ export function updateWave(dt) {
     if (G.spawnT <= 0 && G.enemies.length < cap) {
       spawnFromQueue();
       // sector curve and director set the pace; a badly hurt player gets a little breathing room
-      const hurt = G.player.hp < G.player.s.maxHp * 0.25 ? 1.25 : 1;
+      let hurt = 1;
+      for (const q of G.players) if (isUp(q) && q.hp < q.s.maxHp * 0.25) hurt = 1.25;
       G.spawnT = Math.max(0.28, 1.25 - G.wave * 0.055) * rand(0.8, 1.2) * G.spawnMul * hurt * G.diff.spawn;
     }
     if (G.enemies.length === 0 && G.spawnT > 0.5) G.spawnT = 0.5; // never leave the arena empty for long
@@ -156,11 +168,15 @@ export function updateWave(dt) {
     G.waveState = 'inter';
     G.interT = G.wave % 5 === 0 ? 4 : 2.6;   // a longer breather after a guardian
     directorUpdate(G.time - G.waveStart);
-    const bonus = Math.round(50 * G.wave * G.diff.score), p = G.player, s = p.s, info = { sub: '+' + bonus + ' score · hull patched' };
+    const bonus = Math.round(50 * G.wave * G.diff.score), info = { sub: '+' + bonus + ' score · hull patched' };
     G.score += bonus;
-    heal(s.maxHp * (0.12 + s.waveHeal));
-    const hs = active.onWaveClear;
-    for (let i = 0; i < hs.length; i++) hs[i].onWaveClear(info);
+    returnFallen();             // co-op: anyone down or out comes back
+    for (const p of G.players) {
+      const s = p.s;
+      heal(s.maxHp * (0.12 + s.waveHeal), p);
+      const hs = p.active.onWaveClear;
+      for (let i = 0; i < hs.length; i++) hs[i].onWaveClear(p, info);
+    }
     setBanner('WAVE ' + G.wave + ' CLEARED', info.sub);
     emit('waveCleared', G.wave, G.time - G.waveStart);
     for (let i = 0; i < G.pickups.length; i++) G.pickups[i].vac = 1e-3; // pull in leftovers (repair orbs only if hurt)

@@ -60,13 +60,14 @@ src/
   sim/           the simulation; runs in Node with no DOM
     enemies/     one file per enemy archetype (stats, AI, drawing, telegraph, on-death)
     effects/     build behaviour, registered on hooks (onTick, onFire, onHit, onKill, onHurt, onDash, ...)
+    players.js   the players in a run (G.players, 1-4), shared team XP, downed / revive, co-op scaling
   render/        canvas drawing (background cache, world layers, player, overlay, interpolation)
   fx/            event-bus listeners: Web Audio synth and feedback (particles, hit-stop, shake, vibration)
   ui/            DOM HUD, menus, input wiring, styles, HTML template
   meta/          daily-run seeding and chassis-unlock rules (pure)
   assets/        PWA icons; sw.js is the service-worker template
 test/            units, settings, difficulty, stats parity against the original recalc(), content / systems / stretch
-                 scenarios, smoke test
+                 scenarios, co-op simulation, smoke test
 build.mjs        esbuild bundle + inline into the HTML template; writes manifest, versioned sw.js and icons
 ```
 
@@ -76,7 +77,9 @@ build.mjs        esbuild bundle + inline into the HTML template; writes manifest
   then import it in `src/sim/game.js`. Give it `unlock: { wave, w }` to join the spawn pool.
 - **An upgrade node or mutation:** add it to `src/data/paths.js` or `mutations.js` with stat `mods`
   (`add`, `flat`, `more`, `mul`, `div`, `set`; see `src/data/stats.js`). If it needs behaviour, not just
-  numbers, add an effect with `defineEffect({ id, when: s => ..., onKill(e) {...} })` in `src/sim/effects/`.
+  numbers, add an effect with `defineEffect({ id, when: s => ..., onKill(p, e) {...} })` in `src/sim/effects/`.
+  Every hook gets the owning player first (see `src/sim/hooks.js`): use `p`, never `G.player`, and pass it on
+  (`playerHit(..., p)`, `heal(v, p)`, `owner: p.i` on shots and hazards) so co-op credits the right player.
 - **A fusion:** add it to `src/data/fusions.js` with its `needs` and `mods`; behaviour goes in
   `src/sim/effects/fusions.js`. It joins mutation offers once its prerequisites are owned.
 - **A boss:** define it with `boss: true` (and `guardian: true` for a sector boss) and a `title`; it joins the

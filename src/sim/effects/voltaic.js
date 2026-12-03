@@ -9,9 +9,9 @@ import { crand } from '../../core/math.js';
 
 defineEffect({
   id: 'chainSpark', when: s => s.arcN > 0,
-  onHit(e, dmg, src, proc) {
-    const s = G.player.s;
-    if (proc && src !== 'ally' && rnd() < s.arcChance) chainArc(e, dmg * (s.lattice ? 0.75 : 0.5), s.arcN);
+  onHit(p, e, dmg, src, proc) {
+    const s = p.s;
+    if (proc && src !== 'ally' && rnd() < s.arcChance) chainArc(e, dmg * (s.lattice ? 0.75 : 0.5), s.arcN, p);
   }
 });
 
@@ -28,7 +28,7 @@ defineEffect({
       const e = c[i];
       if (Math.hypot(e.x - p.x, e.y - p.y) > s.fieldR + e.r) continue;
       if (zaps < 2 && Math.random() < 0.4) { zaps++; addBolt(p.x, p.y, e.x, e.y, '#fff06a', 0.12); }
-      playerHit(e, s.fieldDps * 0.25, 0, 0, 'dot');
+      playerHit(e, s.fieldDps * 0.25, 0, 0, 'dot', p);
     }
   }
 });
@@ -46,8 +46,8 @@ defineEffect({
       const e = c.splice(randi(0, c.length - 1), 1)[0];
       addBolt(e.x + crand(-70, 70), e.y - 440, e.x, e.y, '#fff8b0', 0.28);
       ring(e.x, e.y, 36, '#fff06a', 0.25);
-      playerHit(e, p.s.power * 2.4, 0, 0, 'arc');
-      if (p.s.tempestEye) chainArc(e, p.s.power * 1.2, 2);
+      playerHit(e, p.s.power * 2.4, 0, 0, 'arc', p);
+      if (p.s.tempestEye) chainArc(e, p.s.power * 1.2, 2, p);
     }
     sound('zap');
     p.stormT = 1.0;

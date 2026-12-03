@@ -8,7 +8,7 @@ defineEffect({
     p.burnT -= dt;
     if (p.burnT <= 0) {
       p.burnT = 0.03;
-      addHazard({ kind: 'fire', x: p.x, y: p.y, r: 22 + 4 * p.s.burn, dmg: p.s.burnDps, life: 1.4, max: 1.4, t: 0 });
+      addHazard({ kind: 'fire', x: p.x, y: p.y, r: 22 + 4 * p.s.burn, dmg: p.s.burnDps, life: 1.4, max: 1.4, t: 0, owner: p.i });
     }
   }
 });

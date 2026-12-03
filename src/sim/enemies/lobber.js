@@ -27,7 +27,7 @@ defineEnemy({
       steer(e, 0, 0, 0, dt, 6);
       e.stT -= dt;
       if (e.stT <= 0) {
-        const p = G.player, k = 0.5 + 0.5 * leadK() / 0.75;     // leads its target, more as waves climb
+        const p = c.p, k = 0.5 + 0.5 * leadK() / 0.75;     // leads its target, more as waves climb
         const shots = e.elite ? 2 : 1;
         for (let i = 0; i < shots; i++) {
           const lx = p.x + p.vx * LOB_FLIGHT * k + (i ? rand(-90, 90) : 0), ly = p.y + p.vy * LOB_FLIGHT * k + (i ? rand(-90, 90) : 0);

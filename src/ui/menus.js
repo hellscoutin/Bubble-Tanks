@@ -291,7 +291,7 @@ export function openUpgrades() {
   resetInput();
   ui.quick = false;           // the full tree replaces the quick-pick tray
   G.upWanted = false;
-  G.menuT = G.pendingMut > 0 ? 0.25 : 0;
+  G.menuT = G.player.pendingMut > 0 ? 0.25 : 0;
   upOpenedAt = performance.now();
   // jump to an invested path with something affordable if the current tab has nothing to buy
   const p = G.player;
@@ -311,7 +311,7 @@ export function openMutation() {
   if (ui.state !== 'play' || G.dead) return;
   const p = G.player;
   mutOffer = offerMutations(p);
-  if (!mutOffer.length) { G.pendingMut = 0; p.points++; return; }
+  if (!mutOffer.length) { G.player.pendingMut = 0; p.points++; return; }
   renderMutOffer();
   resetInput();
   upOpenedAt = performance.now();
@@ -347,7 +347,7 @@ export function pickMutation(id, immediate) {
     ring(p.x, p.y, 110, '#ffe27a', 0.5);
   } else p.points++;
   sound('buy');
-  G.pendingMut = Math.max(0, G.pendingMut - 1);
+  G.player.pendingMut = Math.max(0, G.player.pendingMut - 1);
   G.build = buildInfo(p);
   resetInput(); showOnly(''); setState('play'); resumeClock();
   G.menuT = 0.25; // chain into the next pending mutation or the level-up upgrade menu
@@ -356,7 +356,7 @@ export function pickMutation(id, immediate) {
 
 // The simulation asks for a menu when its short delay after a level-up or guardian kill runs out.
 function onMenuDue() {
-  if (G.pendingMut > 0) openMutation();
+  if (G.player.pendingMut > 0) openMutation();
   else if (G.upWanted && G.player.points > 0) {
     if (opt.levelUp === 'full') openUpgrades();
     else if (opt.levelUp === 'quick') showQuick();

@@ -5,6 +5,7 @@ import { spawnEnemy, leadAngle } from './update.js';
 import { guardianHp } from './guardian.js';
 import { G } from '../state.js';
 import { enemyShoot, hurtPlayer } from '../combat.js';
+import { isUp } from '../players.js';
 import { ring, burst, sound, shake } from '../fx.js';
 import { emit } from '../../core/events.js';
 import { rand } from '../../core/rng.js';
@@ -97,7 +98,7 @@ defineEnemy({
   r: 64, hp: 820, spd: 42, touch: 24, xp: 60, mass: 40, cost: 0, fill: '#ffd34d', line: '#fff7d6',
   init(e) { e.hp = guardianHp(0.95); e.st = 'warm'; e.stT = 1.8; e.aux = rand(0, TAU); },
   update(e, c) {
-    const dt = c.dt, p = G.player, n = beamCount();
+    const dt = c.dt, n = beamCount();
     // drift around the middle of the arena rather than chasing
     const tx = Math.cos(e.t * 0.2) * 160 - e.x, ty = Math.sin(e.t * 0.2) * 160 - e.y, tl = Math.hypot(tx, ty) || 1;
     steer(e, tx / tl, ty / tl, Math.min(e.spd, tl), dt, 1);
@@ -109,14 +110,19 @@ defineEnemy({
     } else if (e.st === 'fire') {
       e.aux += e.spin * (0.55 + 0.15 * G.bossPhase) * dt;
       if (!G.dead && e.aux2 <= 0) {
-        const vx = p.x - e.x, vy = p.y - e.y;
-        for (let k = 0; k < n; k++) {
-          const a = e.aux + k * TAU / n, ux = Math.cos(a), uy = Math.sin(a), t = vx * ux + vy * uy;
-          if (t > e.r && Math.abs(vx * uy - vy * ux) < BEAM_W / 2 + p.r * 0.5) {
-            if (hurtPlayer(10 * c.sc.dmg, e.x, e.y)) e.aux2 = 0.35;
-            break;
+        let hit = false;                               // the beams sweep every player
+        for (const p of G.players) {
+          if (!isUp(p)) continue;
+          const vx = p.x - e.x, vy = p.y - e.y;
+          for (let k = 0; k < n; k++) {
+            const a = e.aux + k * TAU / n, ux = Math.cos(a), uy = Math.sin(a), t = vx * ux + vy * uy;
+            if (t > e.r && Math.abs(vx * uy - vy * ux) < BEAM_W / 2 + p.r * 0.5) {
+              if (hurtPlayer(10 * c.sc.dmg, e.x, e.y, p)) hit = true;
+              break;
+            }
           }
         }
+        if (hit) e.aux2 = 0.35;
       }
       e.stT -= dt;
       if (e.stT <= 0) {
@@ -166,12 +172,14 @@ defineEnemy({
   r: 70, hp: 820, spd: 46, touch: 28, xp: 60, mass: 40, cost: 0, fill: '#6c7dff', line: '#dfe3ff',
   init(e) { e.hp = guardianHp(1); e.st = 'calm'; e.stT = 2.4; },
   update(e, c) {
-    const dt = c.dt, p = G.player;
+    const dt = c.dt;
     steer(e, c.nx, c.ny, e.spd, dt, 1.5);
     if (e.st === 'pull') {
-      if (!G.dead && p.dashT <= 0) {                 // dashing breaks free of the pull
-        const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1, P = maelstromPull();
-        p.vx += dx / d * P * dt; p.vy += dy / d * P * dt;
+      for (const p of G.players) {                   // the pull drags every player
+        if (!G.dead && isUp(p) && p.dashT <= 0) {    // dashing breaks free of the pull
+          const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1, P = maelstromPull();
+          p.vx += dx / d * P * dt; p.vy += dy / d * P * dt;
+        }
       }
       e.aux2 -= dt;
       const arms = 2 + G.bossPhase;
